@@ -73,7 +73,7 @@ private fun lesson_text(context: Context, lesson: Lesson, now: LocalTime, marker
 	body.append(lesson.title.ifBlank { tr(context, "Check changes", "Проверьте изменения") })
 	if (finished && markers) {
 		body.setSpan(StrikethroughSpan(), start, body.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-		body.setSpan(ForegroundColorSpan(if (schedule_theme(context) == ScheduleTheme.VIKUSYA) ScheduleTheme.VIKUSYA.muted else Color.LTGRAY), start, body.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+		body.setSpan(ForegroundColorSpan(if (schedule_theme(context) == ScheduleTheme.SHHWARE) Color.LTGRAY else schedule_theme(context).muted), start, body.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
 	}
 	if (show_teachers(context) && lesson.teachers.isNotBlank()) body.append("\n" + lesson.teachers)
 	if (lesson.note.isNotBlank()) body.append("\n! " + tr(context, "check source", "проверьте источник"))
@@ -91,7 +91,7 @@ private fun full_rows(context: Context, data: Snapshot, now: LocalTime): List<Ch
 
 
 private fun row_view(context: Context, text: CharSequence): RemoteViews =
-	RemoteViews(context.packageName, R.layout.schedule_widget_row).apply {
+	RemoteViews(context.packageName, if (schedule_theme(context) == ScheduleTheme.RSREU) R.layout.schedule_widget_row_rsreu else R.layout.schedule_widget_row).apply {
 		setTextViewText(R.id.widget_row_text, text)
 		setTextColor(R.id.widget_row_text, schedule_theme(context).primary)
 	}
@@ -121,13 +121,17 @@ private fun render_slot(context: Context, views: RemoteViews, label_id: Int, tit
 
 private fun render_full(context: Context, manager: AppWidgetManager, ids: IntArray, data: Snapshot, now: LocalTime) {
 	if (ids.isEmpty()) return
-	val views = RemoteViews(context.packageName, if (schedule_theme(context) == ScheduleTheme.VIKUSYA) R.layout.schedule_widget_vikusya else R.layout.schedule_widget)
+	val views = RemoteViews(context.packageName, when (schedule_theme(context)) {
+		ScheduleTheme.SHHWARE -> R.layout.schedule_widget
+		ScheduleTheme.VIKUSYA -> R.layout.schedule_widget_vikusya
+		ScheduleTheme.RSREU -> R.layout.schedule_widget_rsreu
+	})
 	views.setTextViewText(R.id.widget_title, data.title)
 	views.setTextViewText(R.id.widget_status, display_status(context, data.status))
 	bind_actions(context, views, ScheduleWidget::class.java)
 
 	if (Build.VERSION.SDK_INT >= 31) {
-		val items = RemoteViews.RemoteCollectionItems.Builder().setHasStableIds(false).setViewTypeCount(1)
+		val items = RemoteViews.RemoteCollectionItems.Builder().setHasStableIds(false).setViewTypeCount(2)
 		for ((index, text) in full_rows(context, data, now).withIndex()) {
 			items.addItem(index.toLong(), row_view(context, text))
 		}
@@ -157,7 +161,11 @@ private fun bind_actions(context: Context, views: RemoteViews, provider: Class<*
 
 private fun render_next(context: Context, manager: AppWidgetManager, ids: IntArray, data: Snapshot, now: LocalTime) {
 	if (ids.isEmpty()) return
-	val views = RemoteViews(context.packageName, if (schedule_theme(context) == ScheduleTheme.VIKUSYA) R.layout.next_schedule_widget_vikusya else R.layout.next_schedule_widget)
+	val views = RemoteViews(context.packageName, when (schedule_theme(context)) {
+		ScheduleTheme.SHHWARE -> R.layout.next_schedule_widget
+		ScheduleTheme.VIKUSYA -> R.layout.next_schedule_widget_vikusya
+		ScheduleTheme.RSREU -> R.layout.next_schedule_widget_rsreu
+	})
 	val lessons = data.lessons
 	val slots = widget_slots(lessons.orEmpty(), now)
 	val missing = tr(context, "No schedule loaded", "Нет расписания")
@@ -228,7 +236,7 @@ class ScheduleListService : RemoteViewsService() {
 		override fun getCount(): Int = rows.size
 		override fun getViewAt(position: Int): RemoteViews? = rows.getOrNull(position)?.let { row_view(applicationContext, it) }
 		override fun getLoadingView(): RemoteViews? = null
-		override fun getViewTypeCount(): Int = 1
+		override fun getViewTypeCount(): Int = 2
 		override fun getItemId(position: Int): Long = position.toLong()
 		override fun hasStableIds(): Boolean = false
 	}

@@ -19,7 +19,9 @@ internal enum class ScheduleTheme(val label: String, val background: Int, val su
 	SHHWARE("Shhware", Color.BLACK, Color.BLACK, Color.WHITE, 0xFFA0A0A0.toInt(),
 		0xFF333333.toInt(), Color.WHITE, Color.BLACK, Color.WHITE),
 	VIKUSYA("Softpaw", 0xFFFFFAFD.toInt(), Color.WHITE, 0xFF51345D.toInt(), 0xFF795B86.toInt(),
-		0xFFE5CFEA.toInt(), 0xFFEEDAF8.toInt(), 0xFF51345D.toInt(), 0xFFAD5297.toInt())
+		0xFFE5CFEA.toInt(), 0xFFEEDAF8.toInt(), 0xFF51345D.toInt(), 0xFFAD5297.toInt()),
+	RSREU("RSREU", Color.WHITE, 0xFFF1F6FA.toInt(), 0xFF243746.toInt(), 0xFF576F7E.toInt(),
+		0xFFC9DCE9.toInt(), 0xFF246DA8.toInt(), Color.WHITE, 0xFF246DA8.toInt())
 }
 
 

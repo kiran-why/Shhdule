@@ -62,6 +62,7 @@ class MainActivity : Activity() {
 	private var interface_font = Typeface.MONOSPACE
 	private var settings_status: TextView? = null
 	private var palette = ScheduleTheme.SHHWARE
+	private val display_font get() = if (palette == ScheduleTheme.RSREU) Typeface.SANS_SERIF else interface_font
 	private val muted get() = palette.muted
 	private val border get() = palette.border
 	private val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
@@ -170,7 +171,7 @@ class MainActivity : Activity() {
 	private fun text(value: String, size: Float = 14f, color: Int = palette.primary): TextView = TextView(this).apply {
 		text = value
 		textSize = size
-		typeface = interface_font
+		typeface = display_font
 		setTextColor(color)
 		setPadding(0, dp(4), 0, dp(4))
 	}
@@ -240,8 +241,14 @@ class MainActivity : Activity() {
 			contentDescription = if (settings_open) tr(this@MainActivity, "Back", "Назад") else tr(this@MainActivity, "Settings", "Настройки")
 		}
 		top.addView(corner, FrameLayout.LayoutParams(dp(48), dp(48), Gravity.START or Gravity.CENTER_VERTICAL))
+		if (palette == ScheduleTheme.RSREU) {
+			top.addView(text(tr(this, "Schedule", "Расписание"), 19f).apply {
+				gravity = Gravity.CENTER
+				setTypeface(display_font, Typeface.BOLD)
+			}, FrameLayout.LayoutParams(-1, -1).apply { marginStart = dp(48); marginEnd = dp(48) })
+		}
 		content.addView(top, LinearLayout.LayoutParams(-1, dp(48)))
-		if (!settings_open) {
+		if (!settings_open && palette != ScheduleTheme.RSREU) {
 			cat.set_vikusya(palette == ScheduleTheme.VIKUSYA)
 			cat.contentDescription = tr(this, "Cat. Tap to meow", "Кот. Нажмите, чтобы мяукнул")
 			content.addView(cat, LinearLayout.LayoutParams(-1, dp(if (palette == ScheduleTheme.VIKUSYA) 96 else 64)))
@@ -355,7 +362,7 @@ class MainActivity : Activity() {
 				content.addView(text("$marker ${String.format(Locale.ROOT, "%02d", index + 1)} / ${lesson.time}", 12f, if (current) palette.primary else muted))
 				content.addView(text(lesson.title.ifBlank { tr(this, "Check changes", "Проверьте изменения") }, 17f, if (finished) muted else palette.primary).apply {
 					if (finished) paintFlags = paintFlags or Paint.STRIKE_THRU_TEXT_FLAG
-					if (current) setTypeface(interface_font, Typeface.BOLD)
+					if (current) setTypeface(display_font, Typeface.BOLD)
 				})
 				content.addView(text(listOf(display_type(this, lesson.type), lesson.rooms).filter { it.isNotBlank() }.joinToString(" / "), 13f, muted))
 				if ((mode != null || show_teachers(this)) && lesson.teachers.isNotBlank()) content.addView(text(lesson.teachers, 12f, muted))
@@ -395,12 +402,16 @@ class MainActivity : Activity() {
 				}
 			}
 			content.addView(paw, LinearLayout.LayoutParams(dp(100), dp(100)).apply { gravity = Gravity.CENTER_HORIZONTAL })
-		} else {
+		} else if (palette == ScheduleTheme.SHHWARE) {
 			val terminal = command(">_") { open_terminal() }.apply {
 				textSize = 32f
 				contentDescription = tr(this@MainActivity, "Open terminal", "Открыть терминал")
 			}
 			content.addView(terminal, LinearLayout.LayoutParams(dp(100), dp(80)).apply { gravity = Gravity.CENTER_HORIZONTAL })
+		} else {
+			content.addView(command(tr(this, "Day overview", "Сводка дня"), true) {
+				show_day_overview()
+			}, LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(8) })
 		}
 	}
 
@@ -436,7 +447,7 @@ class MainActivity : Activity() {
 		if (state.loading) content.addView(text(tr(this, "loading list…", "загрузка списка…"), 12f, muted))
 		if (state.error.isNotBlank()) content.addView(text(state.error, 12f, muted))
 		if (catalog == null) {
-			if (!state.loading) content.addView(command(tr(this, "[ load list ]", "[ загрузить список ]")) { load_catalog(mode, true) })
+			if (!state.loading) content.addView(browse_field(tr(this, "[ load list ]", "[ загрузить список ]")) { load_catalog(mode, true) })
 			return
 		}
 		if (state.loading) return
@@ -450,7 +461,7 @@ class MainActivity : Activity() {
 			val all = BrowseOption("", tr(this, "All", "Все"))
 			val selected = field.options.firstOrNull { it.value == state.filters[field.name] }?.label ?: all.label
 			content.addView(settings_label(label))
-			content.addView(command("$selected  ▾") {
+			content.addView(browse_field("$selected  ▾") {
 				choose_browse_option(label, listOf(all) + field.options) { option ->
 					val filters = state.filters.toMutableMap()
 					for (later in catalog.filters.drop(index)) filters.remove(later.name)
@@ -467,7 +478,7 @@ class MainActivity : Activity() {
 			BrowseMode.TEACHER -> tr(this, "Find teacher", "Найти преподавателя")
 			BrowseMode.ROOM -> tr(this, "Find room", "Найти аудиторию")
 		}
-		content.addView(command("${state.target?.option?.label ?: label}  ▾") {
+		content.addView(browse_field("${state.target?.option?.label ?: label}  ▾") {
 			choose_browse_option(label, catalog.targets) { option ->
 				state.target = BrowseTarget(mode, option, state.filters.toMap())
 				render_schedule()
@@ -475,6 +486,83 @@ class MainActivity : Activity() {
 			}
 		})
 		rule()
+	}
+
+
+
+	private fun browse_field(label: String, action: () -> Unit): TextView = command(label, action = action).apply {
+		gravity = Gravity.CENTER_VERTICAL
+		minHeight = dp(40)
+		setPadding(dp(10), dp(6), dp(10), dp(6))
+		background = GradientDrawable().apply {
+			setColor(when (palette) {
+				ScheduleTheme.SHHWARE -> Color.BLACK
+				ScheduleTheme.VIKUSYA -> 0xFFF7EAFB.toInt()
+				ScheduleTheme.RSREU -> palette.surface
+			})
+			setStroke(dp(1).coerceAtLeast(1), when (palette) {
+				ScheduleTheme.SHHWARE -> Color.WHITE
+				ScheduleTheme.VIKUSYA -> 0xFFBE96CE.toInt()
+				ScheduleTheme.RSREU -> palette.accent
+			})
+			if (palette == ScheduleTheme.RSREU) cornerRadius = dp(4).toFloat()
+		}
+		layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(5) }
+	}
+
+
+
+	private fun show_day_overview() {
+		val mode = browse_mode
+		val target = mode?.let { browse_states.getValue(it).target }
+		val data = when {
+			mode == null -> snapshot(this, selected_date)
+			target != null -> read_browse_week(this, target, selected_date)
+			else -> Snapshot("", null, "")
+		}
+		val dialog = Dialog(this)
+		dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+		val panel = LinearLayout(this).apply {
+			orientation = LinearLayout.VERTICAL
+			background = field_background()
+			setPadding(dp(16), dp(4), dp(16), dp(16))
+		}
+		val heading = row()
+		heading.addView(text(tr(this, "Day overview", "Сводка дня"), 18f), LinearLayout.LayoutParams(0, -2, 1f))
+		heading.addView(command("×") { dialog.dismiss() }, LinearLayout.LayoutParams(dp(48), dp(48)))
+		panel.addView(heading)
+		panel.addView(text(selected_date.toString(), 13f, muted))
+		val lessons = data.lessons
+		if (lessons == null) {
+			panel.addView(text(tr(this, "No schedule loaded.", "Расписание не загружено.")))
+		} else if (lessons.isEmpty()) {
+			panel.addView(text(tr(this, "No classes.", "Нет пар.")))
+		} else {
+			val timed = lessons.mapNotNull { lesson -> lesson_interval(lesson)?.let { lesson to it } }
+			panel.addView(text(class_count(lessons.map { it.time }.distinct().size, interface_language(this)), 18f))
+			val start = timed.minOfOrNull { it.second.first }
+			val end = timed.maxOfOrNull { it.second.second }
+			if (start != null) panel.addView(text(tr(this, "First class: ", "Начало занятий: ") + start))
+			if (end != null) panel.addView(text(tr(this, "End of classes: ", "Конец занятий: ") + end))
+			val now = moscow_time()
+			val slots = when {
+				selected_date < today() -> WidgetSlots(emptyList(), emptyList())
+				selected_date == today() -> widget_slots(lessons, now)
+				else -> WidgetSlots(emptyList(), timed.filter { it.second.first == start }.map { it.first })
+			}
+			if (slots.current.isNotEmpty()) panel.addView(text(tr(this, "Now: ", "Сейчас: ") + slots.current.joinToString(" / ") { it.title }))
+			if (slots.next.isNotEmpty()) {
+				panel.addView(text(tr(this, "Next: ", "Следующая пара: ") + slots.next.first().time))
+				panel.addView(text(slots.next.joinToString(" / ") { it.title }))
+			} else if (timed.isNotEmpty() && selected_date <= today()) {
+				panel.addView(text(tr(this, "No more scheduled classes.", "Больше занятий по расписанию нет."), 13f, muted))
+			}
+			if (timed.size != lessons.size) panel.addView(text(tr(this, "Some class times are unavailable.", "Время некоторых занятий неизвестно."), 12f, muted))
+		}
+		dialog.setContentView(ScrollView(this).apply { addView(panel) })
+		dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+		dialog.show()
+		dialog.window?.setLayout((resources.displayMetrics.widthPixels - dp(32)).coerceAtLeast(dp(160)), -2)
 	}
 
 
@@ -716,7 +804,7 @@ class MainActivity : Activity() {
 
 	private fun settings_input(value: String): EditText = EditText(this).apply {
 		setSingleLine(true)
-		typeface = interface_font
+		typeface = display_font
 		textSize = 15f
 		gravity = Gravity.CENTER_VERTICAL
 		setTextColor(palette.primary)
@@ -749,13 +837,13 @@ class MainActivity : Activity() {
 	@Suppress("DEPRECATION")
 	private fun apply_palette() {
 		palette = schedule_theme(this)
-		if (palette == ScheduleTheme.SHHWARE) scroll.setBackgroundColor(Color.BLACK)
-		else scroll.background = VikusyaBackground(this)
+		if (palette == ScheduleTheme.VIKUSYA) scroll.background = VikusyaBackground(this)
+		else scroll.setBackgroundColor(palette.background)
 		window.statusBarColor = palette.background
 		window.navigationBarColor = palette.background
 		val light_flags = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
 		val flags = window.decorView.systemUiVisibility
-		window.decorView.systemUiVisibility = if (palette == ScheduleTheme.VIKUSYA) flags or light_flags else flags and light_flags.inv()
+		window.decorView.systemUiVisibility = if (palette != ScheduleTheme.SHHWARE) flags or light_flags else flags and light_flags.inv()
 	}
 
 
@@ -835,7 +923,7 @@ class MainActivity : Activity() {
 		rule()
 		val teachers = CheckBox(this).apply {
 			text = tr(this@MainActivity, "Show teachers", "Показывать преподавателей")
-			typeface = interface_font
+			typeface = display_font
 			setTextColor(palette.primary)
 			buttonTintList = ColorStateList.valueOf(palette.accent)
 			isChecked = show_teachers(this@MainActivity)
@@ -886,6 +974,6 @@ class MainActivity : Activity() {
 			request_refresh(this, monday(selected_date))
 			if (monday(selected_date) != monday(today())) request_refresh(this)
 		})
-		content.addView(text("shh-schedule / v0.10.2", 12f, muted))
+		content.addView(text("shh-schedule / v0.11.0", 12f, muted))
 	}
 }
