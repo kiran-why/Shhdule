@@ -1,10 +1,14 @@
-# shh-schedule
+<h1 align="center">shh-schedule</h1>
 
-[English](README.md) | **Русский**
+<p align="center">
+  <a href="README.md">English</a> | <b>Русский</b>
+</p>
 
-Приложение с расписанием для студентов Радика и Политеха.
+<p align="center">
+  Расписание для студентов Радика и Политеха.
+</p>
 
-## Установка
+<h2 align="center">Установка</h2>
 
 1. Перейдите в [Releases](../../releases).
 2. Скачайте APK.
@@ -12,17 +16,19 @@
 
 Требуется Android 8.0 или новее.
 
-## Скриншоты
+<h2 align="center">Скриншоты</h2>
+
+<div align="center">
 
 | Shhware | Softpaw |
 | :---: | :---: |
 | <img src="assets/shhware.png" width="280"> | <img src="assets/softpaw.png" width="280"> |
 
-## iOS
+</div>
 
-Поддержка iOS пока отсутствует.
-Следить за разработкой можно в [Issues](../../issues?q=is%3Aissue+iOS+support).
+<h2 align="center">iOS</h2>
 
----
-
-Часть проекта [Shhware](https://shhware.org).
+<p align="center">
+  Поддержка iOS пока отсутствует.<br>
+  Следить за обновлениями можно в <a href="../../issues?q=is%3Aissue+iOS+support">Issues</a>.
+</p>
