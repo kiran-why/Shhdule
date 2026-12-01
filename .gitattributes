@@ -5,3 +5,5 @@
 *.mp3 binary
 *.ttf binary
 *.jar binary
+
+/fetch-fonts.ps1 linguist-detectable=false
