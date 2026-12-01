@@ -13,3 +13,14 @@
 *.apks
 keystore.properties
 key.properties
+
+# Local configuration and caches
+.gradle/
+.idea/
+.kotlin/
+local.properties
+**/build/
+**/app/release/
+
+# Obsolete updates
+/shh-schedule-*-update/
