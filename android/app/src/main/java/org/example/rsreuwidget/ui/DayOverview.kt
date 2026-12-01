@@ -1,0 +1,73 @@
+package org.example.rsreuwidget.ui
+
+import android.app.Dialog
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
+import android.view.Window
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import org.example.rsreuwidget.MainActivity
+import org.example.rsreuwidget.schedule.Snapshot
+import org.example.rsreuwidget.schedule.WidgetSlots
+import org.example.rsreuwidget.schedule.class_count
+import org.example.rsreuwidget.schedule.lesson_interval
+import org.example.rsreuwidget.schedule.moscow_time
+import org.example.rsreuwidget.schedule.snapshot
+import org.example.rsreuwidget.schedule.sources.rsreu.read_browse_week
+import org.example.rsreuwidget.schedule.today
+import org.example.rsreuwidget.schedule.widget_slots
+import org.example.rsreuwidget.settings.interface_language
+import org.example.rsreuwidget.settings.tr
+
+internal fun MainActivity.show_day_overview() {
+	val mode = browse_mode
+	val target = mode?.let { browse_states.getValue(it).target }
+	val data = when {
+		mode == null -> snapshot(this, selected_date)
+		target != null -> read_browse_week(this, target, selected_date)
+		else -> Snapshot("", null, "")
+	}
+	val dialog = Dialog(this)
+	dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+	val panel = LinearLayout(this).apply {
+		orientation = LinearLayout.VERTICAL
+		background = field_background()
+		setPadding(dp(16), dp(4), dp(16), dp(16))
+	}
+	val heading = row()
+	heading.addView(text(tr(this, "Day overview", "Сводка дня"), 18f), LinearLayout.LayoutParams(0, -2, 1f))
+	heading.addView(command("×") { dialog.dismiss() }, LinearLayout.LayoutParams(dp(48), dp(48)))
+	panel.addView(heading)
+	panel.addView(text(selected_date.toString(), 13f, muted))
+	val lessons = data.lessons
+	if (lessons == null) {
+		panel.addView(text(tr(this, "No schedule loaded.", "Расписание не загружено.")))
+	} else if (lessons.isEmpty()) {
+		panel.addView(text(tr(this, "No classes.", "Нет пар.")))
+	} else {
+		val timed = lessons.mapNotNull { lesson -> lesson_interval(lesson)?.let { lesson to it } }
+		panel.addView(text(class_count(lessons.map { it.time }.distinct().size, interface_language(this)), 18f))
+		val start = timed.minOfOrNull { it.second.first }
+		val end = timed.maxOfOrNull { it.second.second }
+		if (start != null) panel.addView(text(tr(this, "First class: ", "Начало занятий: ") + start))
+		if (end != null) panel.addView(text(tr(this, "End of classes: ", "Конец занятий: ") + end))
+		val now = moscow_time()
+		val slots = when {
+			selected_date < today() -> WidgetSlots(emptyList(), emptyList())
+			selected_date == today() -> widget_slots(lessons, now)
+			else -> WidgetSlots(emptyList(), timed.filter { it.second.first == start }.map { it.first })
+		}
+		if (slots.current.isNotEmpty()) panel.addView(text(tr(this, "Now: ", "Сейчас: ") + slots.current.joinToString(" / ") { it.title }))
+		if (slots.next.isNotEmpty()) {
+			panel.addView(text(tr(this, "Next: ", "Следующая пара: ") + slots.next.first().time))
+			panel.addView(text(slots.next.joinToString(" / ") { it.title }))
+		} else if (timed.isNotEmpty() && selected_date <= today()) {
+			panel.addView(text(tr(this, "No more scheduled classes.", "Больше занятий по расписанию нет."), 13f, muted))
+		}
+		if (timed.size != lessons.size) panel.addView(text(tr(this, "Some class times are unavailable.", "Время некоторых занятий неизвестно."), 12f, muted))
+	}
+	dialog.setContentView(ScrollView(this).apply { addView(panel) })
+	dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+	dialog.show()
+	dialog.window?.setLayout((resources.displayMetrics.widthPixels - dp(32)).coerceAtLeast(dp(160)), -2)
+}

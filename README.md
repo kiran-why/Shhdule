@@ -1,34 +1,48 @@
 <h1 align="center">shh-schedule</h1>
 
-<p align="center">
-  <b>English</b> | <a href="README.ru.md">Русский</a>
-</p>
+<p align="center"><a href="#english">English</a> | <a href="#russian">Русский</a></p>
 
-<p align="center">
-  Schedule app for RSREU and Polytechnic university students.
-</p>
+<a name="english"></a>
+<h2 align="center">English</h2>
 
-<h2 align="center">Installation</h2>
+Schedule app for RSREU and Polytechnic university students.
 
-1. Open [Releases](../../releases).
-2. Download the APK.
+<h3 align="center">Installation</h3>
+
+1. Open [Releases](https://github.com/kiran-why/shh-schedule/releases).
+2. Download the latest APK.
 3. Install it on your Android device.
 
 Requires Android 8.0 or newer.
 
-<h2 align="center">Screenshots</h2>
+<h3 align="center">iOS</h3>
 
-<div align="center">
+<p align="center">iOS is not supported. See the <a href="https://github.com/kiran-why/shh-schedule/issues?q=is%3Aissue+iOS+support">iOS support issue</a>.</p>
 
-| Shhware | Softpaw |
-| :---: | :---: |
-| <img src="assets/shhware.png" width="280"> | <img src="assets/softpaw.png" width="280"> |
+<a name="russian"></a>
+<h2 align="center">Русский</h2>
 
-</div>
+Расписание для студентов Радика и Политеха.
 
-<h2 align="center">iOS</h2>
+<h3 align="center">Установка</h3>
+
+1. Перейдите в [Releases](https://github.com/kiran-why/shh-schedule/releases).
+2. Скачайте последний APK.
+3. Установите его на Android-устройство.
+
+Требуется Android 8.0 или новее.
+
+<h3 align="center">iOS</h3>
+
+<p align="center">Поддержка iOS отсутствует. См. <a href="https://github.com/kiran-why/shh-schedule/issues?q=is%3Aissue+iOS+support">задачу о поддержке iOS</a>.</p>
+
+<h2 align="center">Screenshots / Скриншоты</h2>
 
 <p align="center">
-  iOS is currently not supported.<br>
-  Follow <a href="../../issues?q=is%3Aissue+iOS+support">this issue</a> for updates.
+  <img src="assets/shhware.png" width="280" alt="Shhware">
+  <img src="assets/softpaw.png" width="280" alt="Softpaw">
 </p>
+
+<p align="center">Shhware &nbsp;·&nbsp; Softpaw</p>
+
+<p align="center"><a href="CREDITS.md">Third-party credits / Сторонние ресурсы</a></p>

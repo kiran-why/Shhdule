@@ -9,3 +9,8 @@
 /fetch-fonts.ps1 linguist-detectable=false
 
 *.ps1 linguist-detectable=false
+
+# Wrapper and auxiliary scripts
+/android/gradlew text eol=lf
+/android/gradlew.bat text eol=crlf
+*.ps1 linguist-detectable=false

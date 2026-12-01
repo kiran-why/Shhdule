@@ -1,0 +1,15 @@
+
+# Android project
+/android/.gradle/
+/android/.idea/
+/android/.kotlin/
+/android/local.properties
+/android/app/release/
+**/build/
+*.jks
+*.keystore
+*.apk
+*.aab
+*.apks
+keystore.properties
+key.properties

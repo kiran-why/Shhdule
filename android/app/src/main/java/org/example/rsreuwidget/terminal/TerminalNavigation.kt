@@ -1,0 +1,38 @@
+package org.example.rsreuwidget.terminal
+
+import android.view.View
+import android.view.ViewGroup
+import android.view.WindowManager
+import android.widget.FrameLayout
+import org.example.rsreuwidget.MainActivity
+import org.example.rsreuwidget.themes.ScheduleTheme
+import org.example.rsreuwidget.ui.render_schedule
+
+internal fun MainActivity.open_terminal() {
+	if (terminal_screen != null || palette != ScheduleTheme.SHHWARE) return
+	heart_flight.cancel()
+	schedule_scroll_y = scroll.scrollY
+	(cat.parent as? ViewGroup)?.removeView(cat)
+	scroll.visibility = View.GONE
+	previous_soft_input_mode = window.attributes.softInputMode
+	window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+	val screen = TerminalScreen(this, interface_font, cat) { close_terminal() }
+	terminal_screen = screen
+	root.addView(screen, FrameLayout.LayoutParams(-1, -1))
+	screen.requestApplyInsets()
+	cat.set_active(foreground)
+}
+
+
+
+internal fun MainActivity.close_terminal() {
+	val screen = terminal_screen ?: return
+	screen.hide_keyboard()
+	(cat.parent as? ViewGroup)?.removeView(cat)
+	root.removeView(screen)
+	terminal_screen = null
+	window.setSoftInputMode(previous_soft_input_mode)
+	scroll.visibility = View.VISIBLE
+	render_schedule()
+	scroll.post { if (terminal_screen == null) scroll.scrollTo(0, schedule_scroll_y) }
+}

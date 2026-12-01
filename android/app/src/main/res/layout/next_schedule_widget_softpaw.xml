@@ -1,0 +1,23 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@id/widget_root" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:background="@drawable/widget_background_softpaw" android:padding="5dp">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+        android:orientation="vertical" android:gravity="center_vertical">
+        <TextView android:id="@id/widget_current_label" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:fontFamily="monospace" android:textSize="10sp" android:textColor="#795B86" android:maxLines="1"
+            android:ellipsize="end" android:includeFontPadding="false" android:text="now" />
+        <TextView android:id="@id/widget_current" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:fontFamily="monospace" android:textSize="12sp" android:textColor="#51345D" android:maxLines="2"
+            android:ellipsize="end" android:includeFontPadding="false" />
+    </LinearLayout>
+    <TextView android:layout_width="match_parent" android:layout_height="1dp" android:background="#E5CFEA" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+        android:orientation="vertical" android:gravity="center_vertical">
+        <TextView android:id="@id/widget_next_label" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:fontFamily="monospace" android:textSize="10sp" android:textColor="#795B86" android:maxLines="1"
+            android:ellipsize="end" android:includeFontPadding="false" android:text="next" />
+        <TextView android:id="@id/widget_next" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:fontFamily="monospace" android:textSize="12sp" android:textColor="#51345D" android:maxLines="2"
+            android:ellipsize="end" android:includeFontPadding="false" />
+    </LinearLayout>
+</LinearLayout>

@@ -1,0 +1,35 @@
+package org.example.rsreuwidget.themes
+
+import android.content.Context
+import android.graphics.Color
+import org.example.rsreuwidget.settings.preferences
+
+internal enum class ScheduleTheme(val label: String, val background: Int, val surface: Int,
+	val primary: Int, val muted: Int, val border: Int, val selected: Int, val on_selected: Int,
+	val accent: Int, val cat_height: Int, val show_logo: Boolean,
+	val system_font: Boolean, val light_system_bars: Boolean, val browse_fill: Int, val browse_border: Int) {
+	SHHWARE("Shhware", Color.BLACK, Color.BLACK, Color.WHITE, 0xFFA0A0A0.toInt(),
+		0xFF333333.toInt(), Color.WHITE, Color.BLACK, Color.WHITE, 64, true, false, false, Color.BLACK, Color.WHITE),
+	SOFTPAW("Softpaw", 0xFFFFFAFD.toInt(), Color.WHITE, 0xFF51345D.toInt(), 0xFF795B86.toInt(),
+		0xFFE5CFEA.toInt(), 0xFFEEDAF8.toInt(), 0xFF51345D.toInt(), 0xFFAD5297.toInt(), 96, false, false, true,
+		0xFFF7EAFB.toInt(), 0xFFBE96CE.toInt()),
+	RSREU("RSREU", Color.WHITE, 0xFFF1F6FA.toInt(), 0xFF243746.toInt(), 0xFF576F7E.toInt(),
+		0xFFC9DCE9.toInt(), 0xFF246DA8.toInt(), Color.WHITE, 0xFF246DA8.toInt(), 0, false, true, true,
+		0xFFF1F6FA.toInt(), 0xFF246DA8.toInt())
+}
+
+
+
+internal fun schedule_theme(context: Context): ScheduleTheme {
+	val name = preferences(context).getString("interface_theme", ScheduleTheme.SHHWARE.name)
+	if (name == "VIKUSYA") return ScheduleTheme.SOFTPAW
+	return ScheduleTheme.values().firstOrNull { it.name == name } ?: ScheduleTheme.SHHWARE
+}
+
+
+
+internal fun migrate_theme(context: Context) {
+	val prefs = preferences(context)
+	if (prefs.getString("interface_theme", null) == "VIKUSYA")
+		prefs.edit().putString("interface_theme", ScheduleTheme.SOFTPAW.name).apply()
+}
