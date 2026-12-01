@@ -7,3 +7,5 @@
 *.jar binary
 
 /fetch-fonts.ps1 linguist-detectable=false
+
+*.ps1 linguist-detectable=false
