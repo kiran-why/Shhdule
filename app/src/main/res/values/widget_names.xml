@@ -1,0 +1,4 @@
+<resources>
+    <string name="widget_full_name">shh-schedule: full day</string>
+    <string name="widget_next_name">shh-schedule: current / next</string>
+</resources>

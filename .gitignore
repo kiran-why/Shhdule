@@ -1,0 +1,42 @@
+# Gradle
+.gradle/
+.kotlin/
+**/build/
+
+# Android Studio
+.idea/
+*.iml
+local.properties
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Signing keys
+*.jks
+*.keystore
+keystore.properties
+key.properties
+
+# Build artifacts
+*.apk
+*.aab
+*.apks
+*.zip
+
+# Logs
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Environment
+.env
+.env.*
+
+# Release artifacts
+/app/release/
+
+# Old update directories
+/shh-schedule-*-update/

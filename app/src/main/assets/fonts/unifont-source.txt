@@ -1,0 +1,3 @@
+GNU Unifont 17.0.03
+Source and licensing information: https://ftp.gnu.org/gnu/unifont/unifont-17.0.03/
+https://unifoundry.com/unifont/
