@@ -4,7 +4,13 @@
 
 ## Install
 
-1. Download the latest APK from [Releases](https://github.com/kiran-why/shh-schedule/releases/latest).
+1. Download the latest APK from [Releases](../../releases/latest).
 2. Allow installation from unknown sources if prompted.
 3. Install and launch Shhdule.
 4. Select your university, faculty and group.
+
+## Known issues
+
+- No iOS support.
+
+See [Issues](../../issues) for more information.
