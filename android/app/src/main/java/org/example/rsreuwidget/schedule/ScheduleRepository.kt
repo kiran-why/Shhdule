@@ -37,6 +37,8 @@ internal fun refresh_data(context: Context, requested_week: LocalDate = monday(t
 	val key = week_key(config, week)
 
 	try {
+		val network = context.getSystemService(android.net.ConnectivityManager::class.java)
+		if (network != null && network.activeNetwork == null) throw IOException("Network error")
 		var group_id = 0
 		val parsed = if (config.university == "custom") {
 			download_custom_week(config, week)
@@ -58,6 +60,6 @@ internal fun refresh_data(context: Context, requested_week: LocalDate = monday(t
 			else -> "Parse error: ${error.javaClass.simpleName}"
 		}
 		android.util.Log.w("shh-schedule", "Schedule refresh failed", error)
-		prefs.edit().putString("$key:error", message).apply()
+		prefs.edit().putString("$key:error", message).remove("$key:empty_candidate").apply()
 	}
 }

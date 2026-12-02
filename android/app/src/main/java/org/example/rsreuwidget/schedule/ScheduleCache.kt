@@ -49,7 +49,7 @@ internal fun prune_cache(context: Context) {
 	if (prefs.getString("last_cache_cleanup", "") == month) return
 	val editor = prefs.edit()
 
-	for (key in expired_cache_keys(prefs.all.keys, monday(date))) {
+	for (key in expired_cache_keys(prefs.all.keys, monday(date).minusWeeks(4))) {
 		editor.remove(key)
 	}
 
@@ -65,6 +65,7 @@ internal fun prune_cache(context: Context) {
 internal fun store_week(context: Context, config: Settings, week: LocalDate, group_id: Int, parsed: ParsedWeek) {
 	val prefs = preferences(context)
 	val key = week_key(config, week)
+	require(parsed.days.size == 7) { "Invalid week length" }
 	val days = JSONArray()
 	for (day in parsed.days) {
 		val lessons = JSONArray()
@@ -81,8 +82,15 @@ internal fun store_week(context: Context, config: Settings, week: LocalDate, gro
 	for (day in parsed.bell_times) bells.put(JSONArray(day))
 	val data = JSONObject().put("group_id", group_id).put("days", days).put("parity", parsed.parity).put("updated", updated).put("bell_times", bells)
 	val previous = prefs.getString(key, null)?.let { runCatching { JSONObject(it) }.getOrNull() }
+	if (previous != null && parsed.days.all { it.isEmpty() } && runCatching { semantic_week(previous).any { it.isNotEmpty() } }.getOrDefault(false)) {
+		// Confirm an empty replacement on a second successful request, not on a transport failure.
+		if (!prefs.getBoolean("$key:empty_candidate", false)) {
+			prefs.edit().putBoolean("$key:empty_candidate", true).putString("$key:error", "Empty schedule; awaiting confirmation").apply()
+			return
+		}
+	}
 	val changed = previous != null && runCatching { semantic_week(previous) != semantic_week(data) }.getOrDefault(false)
-	prefs.edit().putString(key, data.toString()).remove("$key:error").apply()
+	prefs.edit().putString(key, data.toString()).remove("$key:error").remove("$key:empty_candidate").apply()
 	if (changed) notify_schedule_change(context, week)
 }
 

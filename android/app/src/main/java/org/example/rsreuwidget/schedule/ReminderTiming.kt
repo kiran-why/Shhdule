@@ -12,7 +12,10 @@ internal fun makeup_due(now: LocalDateTime, start: LocalDateTime): Boolean {
 
 
 
-internal fun task_due(now: LocalDateTime, date: LocalDate, done: Boolean): Boolean {
+internal fun task_due(now: LocalDateTime, date: LocalDate, done: Boolean, due_time: String = ""): Boolean {
+	if (done) return false
+	val time = due_time.takeIf { it.isNotBlank() }?.let { runCatching { LocalTime.parse(it) }.getOrNull() }
+	if (time != null) return makeup_due(now, date.atTime(time))
 	if (done || date < now.toLocalDate() || date > now.toLocalDate().plusDays(1)) return false
 	return date == now.toLocalDate() || now.toLocalTime() >= LocalTime.of(9, 0)
 }

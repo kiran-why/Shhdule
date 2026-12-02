@@ -1,5 +1,7 @@
 package org.example.rsreuwidget.ui
 
+import org.example.rsreuwidget.themes.lesson_color
+
 import org.example.rsreuwidget.schedule.class_break
 import org.example.rsreuwidget.schedule.gap_minutes
 import org.example.rsreuwidget.schedule.lesson_progress
@@ -72,19 +74,22 @@ internal fun MainActivity.change_date(date: LocalDate) {
 
 
 
-private fun MainActivity.lesson_type_color(type: String): Int = when (type) {
-	"LECTURE" -> if (!palette.light_system_bars) 0xFF81C784.toInt() else 0xFF28733D.toInt()
-	"PRACTICE" -> if (!palette.light_system_bars) 0xFF64B5F6.toInt() else 0xFF185FA7.toInt()
-	"LAB" -> if (!palette.light_system_bars) 0xFFCE93D8.toInt() else 0xFF7846A1.toInt()
-	else -> muted
-}
+private fun MainActivity.lesson_type_color(type: String): Int = palette.lesson_color(type)
 
 
 
 internal fun MainActivity.render_schedule() {
 	settings_status = null
-	if (settings(this).university != "rsreu") browse_mode = null
+	if (settings(this).university != "rsreu") {
+		browse_mode = null
+		campus.page = null
+	}
+	if (campus.page?.let { !org.example.rsreuwidget.campus.campus_page_enabled(this, it) } == true) campus.page = null
 	header()
+	if (campus.page != null) {
+		render_campus(campus.page!!)
+		return
+	}
 	if (tasks_open) {
 		render_tasks()
 		return
@@ -125,19 +130,22 @@ internal fun MainActivity.render_schedule() {
 	for (index in 0..6) {
 		val date = week.plusDays(index.toLong())
 		val label = date.format(DateTimeFormatter.ofPattern("EEE", interface_locale(this))).replaceFirstChar { it.titlecase(interface_locale(this)) }
-		cell(days, command("$label\n${date.dayOfMonth}", date == selected_date) { change_date(date) }.apply {
+		cell(days, command("${if (date == selected_date) "▾" else " "}\n$label\n${date.dayOfMonth}", plain = true) { change_date(date) }.apply {
 			textSize = 11f
-			minHeight = dp(38)
+			minHeight = dp(44)
+			setTextColor(if (date == selected_date) palette.primary else muted)
+			if (date == selected_date) setTypeface(display_font, android.graphics.Typeface.BOLD)
 			setPadding(dp(1), dp(1), dp(1), dp(1))
 			includeFontPadding = false
 			contentDescription = date.toString()
+			isSelected = date == selected_date
 		})
 	}
 	content.addView(days)
 	section_gap(4)
 	rule()
 	val day_row = row()
-	cell(day_row, text(selected_date.toString(), 13f, muted))
+	cell(day_row, text(selected_date.toString(), 13f, palette.primary))
 	cell(day_row, text(data.lessons?.let { class_count(it.count { lesson -> lesson.title.isNotBlank() }, interface_language(this)) } ?: tr(this, "No data", "Нет данных", "Aucune donnée"), 12f, muted).apply { gravity = Gravity.END })
 	content.addView(day_row)
 	val lessons = data.lessons
@@ -149,6 +157,7 @@ internal fun MainActivity.render_schedule() {
 			else -> display_status(this, data.status)
 		}
 		content.addView(text(status, 12f, muted))
+		if (browse_errors.containsKey(browse_key)) content.addView(text(schedule_retry_hint(this), 12f, muted))
 	}
 	if (mode == null && settings(this).group.isNotBlank()) {
 		val original = snapshot(this, selected_date)
@@ -192,7 +201,7 @@ internal fun MainActivity.render_schedule() {
 		}
 		if (count > 0 && policy == 0) {
 			content.addView(command(if (finished_expanded) tr(this, "Hide finished ($count) ▴", "Свернуть прошедшие ($count) ▴", "Replier les cours terminés ($count) ▴")
-				else tr(this, "Finished classes ($count) ▾", "Прошедшие пары ($count) ▾", "Cours terminés ($count) ▾")) {
+				else tr(this, "Finished classes ($count) ▾", "Прошедшие пары ($count) ▾", "Cours terminés ($count) ▾"), plain = true) {
 				finished_expanded = !finished_expanded
 				render_schedule()
 			})
@@ -220,16 +229,14 @@ internal fun MainActivity.render_schedule() {
 				}
 			}
 			val marker = if (current) ">" else if (finished) "x" else " "
-			content.addView(text("$marker ${String.format(Locale.ROOT, "%02d", index + 1)} / ${lesson.time}" +
-				if (current) tr(this, " / Now", " / Сейчас", " / En cours") else "", 12f, if (current) palette.accent else muted).apply {
-				if (current) background = GradientDrawable().apply {
-					setStroke(dp(1).coerceAtLeast(1), palette.accent)
-					setColor(palette.background)
+			val number = lessons.take(index + 1).map { it.time }.distinct().size
+			content.addView(text("$marker ${String.format(Locale.ROOT, "%02d", number)} / ${lesson.time}", 12f, muted).apply {
+				if (current) text = SpannableString(text).apply {
+					setSpan(ForegroundColorSpan(palette.primary), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
 				}
 			})
 			content.addView(text(display_subject(this, lesson.title).ifBlank { tr(this, "Check changes", "Проверьте изменения", "Vérifiez les modifications") }, 17f, if (finished) muted else palette.primary).apply {
 				if (finished) paintFlags = paintFlags or Paint.STRIKE_THRU_TEXT_FLAG
-				if (current) setTypeface(display_font, Typeface.BOLD)
 			})
 			val type_label = display_type(this, lesson.type)
 			val details = listOf(type_label, lesson.rooms).filter { it.isNotBlank() }.joinToString(" / ")

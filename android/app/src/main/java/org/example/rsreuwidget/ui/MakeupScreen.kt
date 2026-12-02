@@ -1,6 +1,5 @@
 package org.example.rsreuwidget.ui
 
-import android.app.AlertDialog
 import android.graphics.Typeface
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -74,9 +73,13 @@ internal fun MainActivity.update_makeups(subjects: List<MakeupSubject>): Boolean
 
 
 internal fun MainActivity.confirm_makeup_delete(label: String, action: () -> Unit) {
-	AlertDialog.Builder(this).setTitle(label)
-		.setNegativeButton(tr(this, "Cancel", "Отмена", "Annuler"), null)
-		.setPositiveButton(tr(this, "Delete", "Удалить", "Supprimer")) { _, _ -> action() }.show()
+	val (dialog, panel) = makeup_dialog(label)
+	panel.addView(command(tr(this, "Cancel", "Отмена", "Annuler")) { dialog.dismiss() })
+	panel.addView(command(tr(this, "Delete", "Удалить", "Supprimer")) {
+		dialog.dismiss()
+		action()
+	})
+	show_makeup_dialog(dialog, panel)
 }
 
 
@@ -86,7 +89,7 @@ internal fun MainActivity.render_makeups() {
 		content.addView(text(tr(this, "Could not read the saved make-up schedule.", "Не удалось прочитать сохранённые отработки.", "Impossible de lire les rattrapages enregistrés."), 14f, muted))
 		return
 	}
-	content.addView(command(tr(this, "+ Add subject", "+ Добавить предмет", "+ Ajouter une matière"), true) {
+	content.addView(command(tr(this, "+ Add subject", "+ Добавить предмет", "+ Ajouter une matière")) {
 		edit_makeup_slot(subjects, null, null)
 	}, LinearLayout.LayoutParams(-1, dp(44)))
 	section_gap(12)
@@ -97,7 +100,7 @@ internal fun MainActivity.render_makeups() {
 		val heading = row()
 		val title = browse_field("${display_subject(this, subject.title)} (${subject.slots.size})  $arrow") {
 			update_makeups(subjects.map { if (it.id == subject.id) it.copy(collapsed = !it.collapsed) else it })
-		}.apply { setTypeface(display_font, Typeface.BOLD) }
+		}.apply { setTypeface(display_font, Typeface.NORMAL) }
 		heading.addView(title, LinearLayout.LayoutParams(0, -2, 1f))
 		heading.addView(subject_icon(org.example.rsreuwidget.R.drawable.makeup_edit,
 			tr(this, "Rename subject", "Переименовать предмет", "Renommer la matière")) { rename_makeup_subject(subjects, subject) })
@@ -115,7 +118,7 @@ internal fun MainActivity.render_makeups() {
 			if (slot.room.isNotBlank()) content.addView(text("${tr(this, "Room", "Аудитория", "Salle")}: ${slot.room}", 13f, muted))
 			val actions = row()
 			cell(actions, command(tr(this, "Add", "Добавить", "Ajouter")) { edit_makeup_slot(subjects, subject, null) })
-			cell(actions, command(tr(this, "Edit", "Редактировать", "Modifier")) { edit_makeup_slot(subjects, subject, slot) })
+			cell(actions, command(tr(this, "Edit", "Изменить", "Modifier")) { edit_makeup_slot(subjects, subject, slot) })
 			cell(actions, command(tr(this, "Delete", "Удалить", "Supprimer")) {
 				confirm_makeup_delete(tr(this, "Delete this session?", "Удалить эту отработку?", "Supprimer ce rattrapage ?")) {
 					update_makeups(subjects.map { if (it.id == subject.id) it.copy(slots = it.slots.filterNot { entry -> entry.id == slot.id }) else it })
@@ -132,13 +135,14 @@ internal fun MainActivity.render_makeups() {
 
 
 
-private fun MainActivity.subject_icon(resource: Int, label: String, action: () -> Unit): ImageView = ImageView(this).apply {
+internal fun MainActivity.subject_icon(resource: Int, label: String, action: () -> Unit): ImageView = ImageView(this).apply {
 	setImageResource(resource)
 	setColorFilter(muted)
 	contentDescription = label
-	setPadding(dp(13), dp(13), dp(13), dp(13))
+	setPadding(dp(11), dp(11), dp(11), dp(11))
 	scaleType = ImageView.ScaleType.FIT_CENTER
-	layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))
+	layoutParams = LinearLayout.LayoutParams(dp(44), dp(44))
+	defaultFocusHighlightEnabled = false
 	isFocusable = true
 	setOnClickListener { action() }
 }

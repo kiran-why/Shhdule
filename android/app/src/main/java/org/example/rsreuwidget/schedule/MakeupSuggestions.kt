@@ -7,14 +7,14 @@ import org.example.rsreuwidget.settings.settings
 import org.json.JSONObject
 import java.time.LocalDate
 
-internal fun cached_makeup_lessons(context: Context): List<Lesson> {
+internal fun cached_makeup_lessons(context: Context, include_browse: Boolean = true): List<Lesson> {
 	val config = settings(context)
 	val prefix = week_key(config, monday(today())).substringBeforeLast(':') + ":"
 	val weeks = preferences(context).all.filter { (key, value) ->
 		value is String && key.startsWith(prefix) &&
 			runCatching { LocalDate.parse(key.removePrefix(prefix)) }.isSuccess
 	}.values.toMutableList()
-	if (config.university == "rsreu") weeks.addAll(browse_cache(context).all.values)
+	if (include_browse && config.university == "rsreu") weeks.addAll(browse_cache(context).all.values)
 	val lessons = mutableListOf<Lesson>()
 
 	for (week in weeks) {

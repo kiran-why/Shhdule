@@ -1,6 +1,5 @@
 package org.example.rsreuwidget.ui
 
-import android.app.AlertDialog
 import android.widget.Toast
 import androidx.work.WorkManager
 import org.example.rsreuwidget.MainActivity
@@ -27,7 +26,7 @@ private fun cache_summary(activity: MainActivity): String {
 	val browse = browse_cache(activity).all
 	val bytes = keys.sumOf { values[it]?.toString()?.toByteArray(Charsets.UTF_8)?.size?.toLong() ?: 0L } +
 		browse.values.sumOf { it.toString().toByteArray(Charsets.UTF_8).size.toLong() }
-	return "Group weeks: ${keys.count { !it.endsWith(":error") }}\nTeacher/room weeks: ${browse.size}\nCached data: ${bytes / 1024} KiB (payload, not disk size)"
+	return "Group weeks: ${keys.count { !it.endsWith(":error") && !it.endsWith(":empty_candidate") }}\nTeacher/room weeks: ${browse.size}\nCached data: ${bytes / 1024} KiB (payload, not disk size)"
 }
 
 
@@ -37,24 +36,29 @@ internal fun MainActivity.show_diagnostics() {
 	val status = snapshot(this, selected_date).status
 	val app = applicationContext
 	val heading = "Shhdule ${packageManager.getPackageInfo(packageName, 0).versionName}\nAndroid ${android.os.Build.VERSION.RELEASE}\nSource: ${config.university}\nGroup: ${config.group}\nWeek: ${monday(selected_date)}\nSync: $status\n\n${cache_summary(this)}"
-	val dialog = AlertDialog.Builder(this).setTitle(tr(this,"Diagnostics","Диагностика","Diagnostic"))
-		.setMessage("$heading\n\nWorkManager: checking…").setPositiveButton(android.R.string.ok, null).show()
+	val (dialog, panel) = makeup_dialog(tr(this, "Diagnostics", "Диагностика", "Diagnostic"))
+	val message = text("$heading\n\nWorkManager: checking…", 13f)
+	panel.addView(message)
+	panel.addView(command(getString(android.R.string.ok)) { dialog.dismiss() })
+	show_makeup_dialog(dialog, panel)
 	Thread {
 		val states = listOf("schedule-hourly", "widget-clock", "class-reminders").joinToString("\n") { name ->
 			val state = runCatching { WorkManager.getInstance(app).getWorkInfosForUniqueWork(name).get(5, TimeUnit.SECONDS)
 				.joinToString(", ") { it.state.name }.ifBlank { "not scheduled" } }.getOrDefault("unknown")
 			"$name: $state"
 		}
-		runOnUiThread { if (dialog.isShowing && !isDestroyed) dialog.setMessage("$heading\n\n$states") }
+		runOnUiThread { if (dialog.isShowing && !isDestroyed) message.text = "$heading\n\n$states" }
 	}.start()
 }
 
 
 
 internal fun MainActivity.manage_cache() {
-	AlertDialog.Builder(this).setTitle(tr(this,"Cache management","Управление кешем","Gestion du cache"))
-		.setMessage(cache_summary(this) + "\n\n" + tr(this,"Clear downloaded schedules? Tasks, make-ups and settings are kept.","Очистить загруженные расписания? Задачи, отработки и настройки сохранятся.","Effacer les emplois du temps téléchargés ? Les tâches, rattrapages et paramètres sont conservés."))
-		.setNegativeButton(android.R.string.cancel, null).setPositiveButton(tr(this,"Clear and reload","Очистить и загрузить","Effacer et recharger")) { _, _ ->
+	val (dialog, panel) = makeup_dialog(tr(this, "Cache management", "Управление кешем", "Gestion du cache"))
+	panel.addView(text(cache_summary(this) + "\n\n" + tr(this,"Clear downloaded schedules? Tasks, make-ups and settings are kept.","Очистить загруженные расписания? Задачи, отработки и настройки сохранятся.","Effacer les emplois du temps téléchargés ? Les tâches, rattrapages et paramètres sont conservés."), 13f))
+	panel.addView(command(getString(android.R.string.cancel)) { dialog.dismiss() })
+	panel.addView(command(tr(this, "Clear and reload", "Очистить и загрузить", "Effacer et recharger")) {
+			dialog.dismiss()
 			val editor = preferences(this).edit()
 			for (key in schedule_cache_keys(this)) editor.remove(key)
 			editor.apply()
@@ -64,5 +68,6 @@ internal fun MainActivity.manage_cache() {
 			request_refresh(this, monday(selected_date))
 			if (monday(selected_date) != monday(today())) request_refresh(this)
 			Toast.makeText(this,tr(this,"Cache cleared; refreshing","Кеш очищен; обновляем","Cache effacé ; actualisation"),Toast.LENGTH_SHORT).show()
-		}.show()
+	})
+	show_makeup_dialog(dialog, panel)
 }

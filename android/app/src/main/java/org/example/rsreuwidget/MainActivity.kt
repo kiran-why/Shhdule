@@ -1,5 +1,8 @@
 package org.example.rsreuwidget
 
+import org.example.rsreuwidget.campus.CampusState
+import org.example.rsreuwidget.campus.CampusPage
+import org.example.rsreuwidget.ui.finish_material_download
 import android.os.Handler
 import android.os.Looper
 import android.content.Intent
@@ -56,13 +59,14 @@ class MainActivity : Activity() {
 	internal lateinit var cat: CatView
 	internal lateinit var heart_flight: HeartFlightView
 	internal var foreground = false
+	internal val campus by lazy { CampusState(this) }
 	internal var finished_expanded = false
 	internal var export_payload: String? = null
 	private val clock = Handler(Looper.getMainLooper())
 	private val tick = object : Runnable {
 		override fun run() {
 			if (!foreground) return
-			if (hasWindowFocus() && !settings_open && !makeups_open && !tasks_open && terminal_screen == null && !heart_flight.busy) {
+			if (hasWindowFocus() && !settings_open && !makeups_open && !tasks_open && campus.page == null && terminal_screen == null && !heart_flight.busy) {
 				val y = scroll.scrollY
 				render_schedule()
 				scroll.post { if (!settings_open && terminal_screen == null) scroll.scrollTo(0, y) }
@@ -93,7 +97,7 @@ class MainActivity : Activity() {
 	private val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
 		runOnUiThread {
 			if (terminal_screen == null) {
-				if (settings_open) update_settings_status() else if (browse_mode == null && !makeups_open && !tasks_open) render_schedule()
+				if (settings_open) update_settings_status() else if (browse_mode == null && !makeups_open && !tasks_open && campus.page == null) render_schedule()
 			}
 		}
 	}
@@ -106,6 +110,8 @@ class MainActivity : Activity() {
 		makeups_open = savedInstanceState?.getBoolean("makeups_open") == true
 		tasks_open = savedInstanceState?.getBoolean("tasks_open") == true || (savedInstanceState == null && intent.getBooleanExtra("open_tasks", false))
 		if (tasks_open) makeups_open = false
+		campus.page = savedInstanceState?.getString("campus_page")?.let { name -> CampusPage.values().firstOrNull { it.name == name } }
+		campus.pending_download = savedInstanceState?.getString("campus_download")
 		migrate_theme(this)
 		interface_font = fonts.load(fonts.saved())
 		palette = schedule_theme(this)
@@ -135,7 +141,8 @@ class MainActivity : Activity() {
 		setContentView(root)
 		apply_palette()
 		scroll.requestApplyInsets()
-		if (!tasks_open && (settings(this).group.isBlank() || (widget_date == null && launch_screen(this) == 3))) render_settings() else {
+		if (campus.page != null && settings(this).university == "rsreu") render_schedule()
+		else if (!tasks_open && (settings(this).group.isBlank() || (widget_date == null && launch_screen(this) == 3))) render_settings() else {
 			render_schedule()
 			if (widget_date == null && !makeups_open && !tasks_open && settings(this).university == "rsreu") when (launch_screen(this)) {
 				1 -> switch_browse(BrowseMode.TEACHER)
@@ -157,6 +164,8 @@ class MainActivity : Activity() {
 		outState.putBoolean("makeups_open", makeups_open)
 		outState.putBoolean("tasks_open", tasks_open)
 		outState.putString("export_payload", export_payload)
+		outState.putString("campus_page", campus.page?.name)
+		outState.putString("campus_download", campus.pending_download)
 		super.onSaveInstanceState(outState)
 	}
 
@@ -191,6 +200,7 @@ class MainActivity : Activity() {
 		heart_flight.cancel()
 		cat.release()
 		browse_executor.shutdownNow()
+		campus.executor.shutdownNow()
 		super.onDestroy()
 	}
 
@@ -201,6 +211,7 @@ class MainActivity : Activity() {
 		super.onActivityResult(requestCode, resultCode, data)
 		finish_export(requestCode, resultCode, data)
 		finish_icon_action(requestCode, resultCode, data)
+		finish_material_download(requestCode, resultCode, data)
 	}
 
 
@@ -219,6 +230,7 @@ class MainActivity : Activity() {
 		if (intent.getBooleanExtra("open_tasks", false)) {
 			if (terminal_screen != null) close_terminal()
 			settings_open = false
+			campus.page = null
 			makeups_open = false
 			browse_mode = null
 			tasks_open = true
@@ -256,7 +268,7 @@ class MainActivity : Activity() {
 		} else if (settings_open) {
 			settings_open = false
 			render_schedule()
-		} else if (makeups_open || tasks_open || browse_mode != null) {
+		} else if (campus.page != null || makeups_open || tasks_open || browse_mode != null) {
 			switch_browse(null)
 		} else super.onBackPressed()
 	}

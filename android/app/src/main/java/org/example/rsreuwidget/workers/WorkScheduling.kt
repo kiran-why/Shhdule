@@ -42,7 +42,7 @@ internal fun request_refresh(context: Context, week: LocalDate = monday(today())
 
 internal fun configure_reminders(context: Context) {
 	val manager = WorkManager.getInstance(context)
-	if (preferences(context).getInt("reminder_minutes", 0) <= 0 && preferences(context).getInt("makeup_reminder_minutes", 1440) <= 0 && !preferences(context).getBoolean("task_reminders", true)) {
+	if (preferences(context).getInt("reminder_minutes", 0) <= 0 && preferences(context).getInt("makeup_reminder_minutes", 0) <= 0 && !preferences(context).getBoolean("task_reminders", false)) {
 		manager.cancelUniqueWork("class-reminders")
 		return
 	}
@@ -53,7 +53,7 @@ internal fun configure_reminders(context: Context) {
 
 
 internal fun request_reminder_check(context: Context) {
-	if (preferences(context).getInt("makeup_reminder_minutes", 1440) <= 0 && !preferences(context).getBoolean("task_reminders", true)) return
+	if (preferences(context).getInt("makeup_reminder_minutes", 0) <= 0 && !preferences(context).getBoolean("task_reminders", false)) return
 	WorkManager.getInstance(context).enqueueUniqueWork("makeup-reminder-now", ExistingWorkPolicy.REPLACE,
 		OneTimeWorkRequestBuilder<ReminderWorker>().build())
 }

@@ -26,7 +26,7 @@ class RefreshWorker(context: Context, parameters: WorkerParameters) : Worker(con
 			val week = inputData.getString("week")?.let { LocalDate.parse(it) } ?: monday(today())
 			refresh_data(applicationContext, week)
 			val prefs = preferences(applicationContext)
-			val needs_next_week = today().dayOfWeek == DayOfWeek.SUNDAY && prefs.getInt("makeup_reminder_minutes", 1440) > 0 &&
+			val needs_next_week = today().dayOfWeek == DayOfWeek.SUNDAY && prefs.getInt("makeup_reminder_minutes", 0) > 0 &&
 				!prefs.contains(week_key(settings(applicationContext), monday(today()).plusWeeks(1))) &&
 				runCatching { read_makeups(applicationContext).any { subject -> subject.slots.any { it.pattern in listOf(MakeupPattern.NUMERATOR, MakeupPattern.DENOMINATOR, MakeupPattern.ALTERNATING) } } }.getOrDefault(false)
 			if (inputData.getString("week") == null && (prefs.getBoolean("notify_changes", false) || needs_next_week) && !isStopped)

@@ -3,7 +3,6 @@ package org.example.rsreuwidget.ui
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
-import android.app.DatePickerDialog
 import android.app.Dialog
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
@@ -40,10 +39,10 @@ internal fun MainActivity.makeup_dialog(title: String): Pair<Dialog, LinearLayou
 	}
 	val heading = row()
 	heading.addView(text(title, 16f), LinearLayout.LayoutParams(0, -2, 1f))
-	heading.addView(command("×") { dialog.dismiss() }.apply {
+	heading.addView(command("×", plain = true) { dialog.dismiss() }.apply {
 		textSize = 25f
 		contentDescription = tr(this@makeup_dialog, "Close", "Закрыть", "Fermer")
-	}, LinearLayout.LayoutParams(dp(48), dp(48)))
+	}, LinearLayout.LayoutParams(dp(44), dp(44)))
 	panel.addView(heading)
 	val scroller = ScrollView(this).apply { addView(panel) }
 	dialog.setContentView(scroller)
@@ -80,7 +79,7 @@ internal fun MainActivity.add_makeup_input(panel: LinearLayout, label: String, v
 internal fun MainActivity.rename_makeup_subject(subjects: List<MakeupSubject>, subject: MakeupSubject) {
 	val (dialog, panel) = makeup_dialog(tr(this, "Rename subject", "Переименовать предмет", "Renommer la matière"))
 	val title = add_makeup_input(panel, tr(this, "Subject", "Предмет", "Matière"), subject.title, makeup_suggestions(subjects).subjects)
-	panel.addView(command(tr(this, "Save", "Сохранить", "Enregistrer"), true) {
+	panel.addView(command(tr(this, "Save", "Сохранить", "Enregistrer")) {
 		val name = title.text.toString().trim()
 		if (name.isBlank()) {
 			title.error = tr(this, "Enter a subject", "Введите предмет", "Saisissez une matière")
@@ -97,7 +96,7 @@ internal fun MainActivity.edit_makeup_slot(subjects: List<MakeupSubject>, subjec
 	val (dialog, panel) = makeup_dialog(when {
 		subject == null -> tr(this, "Add subject", "Добавить предмет", "Ajouter une matière")
 		slot == null -> tr(this, "Add session", "Добавить отработку", "Ajouter un rattrapage")
-		else -> tr(this, "Edit session", "Редактировать отработку", "Modifier le rattrapage")
+		else -> tr(this, "Edit session", "Изменить отработку", "Modifier le rattrapage")
 	})
 	val suggestions = makeup_suggestions(subjects)
 	val title = if (subject == null) add_makeup_input(panel, tr(this, "Subject", "Предмет", "Matière"), "", suggestions.subjects) else null
@@ -127,10 +126,10 @@ internal fun MainActivity.edit_makeup_slot(subjects: List<MakeupSubject>, subjec
 	exact.addView(settings_label(tr(this, "Date", "Дата", "Date")))
 	lateinit var date_field: android.widget.TextView
 	date_field = browse_field("$date  ▾") {
-		DatePickerDialog(this, { _, year, month, day ->
-			date = LocalDate.of(year, month + 1, day)
+		choose_themed_date(date) { chosen_date ->
+			date = chosen_date
 			date_field.text = "$date  ▾"
-		}, date.year, date.monthValue - 1, date.dayOfMonth).show()
+		}
 	}
 	exact.addView(date_field)
 	recurring.addView(numerator_label)
@@ -154,7 +153,7 @@ internal fun MainActivity.edit_makeup_slot(subjects: List<MakeupSubject>, subjec
 	}
 	panel.addView(alternating)
 	update_pattern()
-	panel.addView(command(tr(this, "Save", "Сохранить", "Enregistrer"), true) {
+	panel.addView(command(tr(this, "Save", "Сохранить", "Enregistrer")) {
 		val name = title?.text?.toString()?.trim() ?: subject?.title.orEmpty()
 		if (name.isBlank()) {
 			title?.error = tr(this, "Enter a subject", "Введите предмет", "Saisissez une matière")
@@ -185,7 +184,7 @@ internal fun MainActivity.edit_makeup_slot(subjects: List<MakeupSubject>, subjec
 			}
 		if (update_makeups(updated)) {
 			dialog.dismiss()
-			if (preferences(this).getInt("makeup_reminder_minutes", 1440) > 0 && Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+			if (preferences(this).getInt("makeup_reminder_minutes", 0) > 0 && Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
 				requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 202)
 		}
 	})

@@ -4,9 +4,9 @@ import android.content.Context
 import org.example.rsreuwidget.pets.available_extra_pets
 
 internal fun text_scale(context: Context): Float = preferences(context).getInt("text_scale", 100).coerceIn(85, 125) / 100f
-internal fun cats_enabled(context: Context) = preferences(context).getBoolean("cats_enabled", true)
-internal fun sounds_enabled(context: Context) = preferences(context).getBoolean("sounds_enabled", true)
-internal fun background_enabled(context: Context) = preferences(context).getBoolean("background_enabled", true)
+internal fun cats_enabled(context: Context) = org.example.rsreuwidget.themes.schedule_theme(context).cat_height > 0 && preferences(context).getBoolean("cats_enabled", true)
+internal fun sounds_enabled(context: Context) = preferences(context).getBoolean("sounds_enabled", false)
+internal fun background_enabled(context: Context) = preferences(context).getBoolean("background_enabled", false)
 internal fun cat_choice(context: Context): Int {
 	val saved = preferences(context).getInt("cat_choice", 0)
 	val choice = if (saved == 15) 14 else saved

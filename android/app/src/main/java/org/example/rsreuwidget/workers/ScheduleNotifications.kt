@@ -85,7 +85,7 @@ private fun remind_classes(context: Context) {
 
 
 private fun remind_makeups(context: Context) {
-	if (preferences(context).getInt("makeup_reminder_minutes", 1440) <= 0) return
+	if (preferences(context).getInt("makeup_reminder_minutes", 0) <= 0) return
 	val config = settings(context)
 	val date = today()
 	val now = date.atTime(moscow_time())
@@ -114,16 +114,16 @@ private fun remind_makeups(context: Context) {
 
 
 private fun remind_tasks(context: Context) {
-	if (!preferences(context).getBoolean("task_reminders", true)) return
+	if (!preferences(context).getBoolean("task_reminders", false)) return
 	val date = today()
 	val history = context.getSharedPreferences("task_reminder_history", Context.MODE_PRIVATE)
 	for (key in history.all.keys) if (key.substringBefore('|') < date.toString()) history.edit().remove(key).apply()
 	val tasks = runCatching { read_tasks(context) }.getOrElse { return }
 	for (task in tasks) {
-		if (!task_due(date.atTime(moscow_time()), task.date, task.done)) continue
-		val key = "${task.date}|${task.id}"
+		if (!task_due(date.atTime(moscow_time()), task.date, task.done, task.due_time)) continue
+		val key = "${task.date}|${task.id}|${task.due_time}"
 		if (history.getBoolean(key, false)) continue
 		val title = if (task.date > date) tr(context, "Task due tomorrow", "Завтра срок задачи", "Tâche à terminer demain") else tr(context, "Task due today", "Сегодня срок задачи", "Tâche à terminer aujourd’hui")
-		if (send_notice(context, "tasks", ("task|$key").hashCode(), title, listOf(task.title, task.details).filter { it.isNotBlank() }.joinToString(" · "))) history.edit().putBoolean(key, true).apply()
+		if (send_notice(context, "tasks", ("task|$key").hashCode(), title, listOf(task.title, task.due_time, task.due_lesson, task.details).filter { it.isNotBlank() }.joinToString(" · "))) history.edit().putBoolean(key, true).apply()
 	}
 }

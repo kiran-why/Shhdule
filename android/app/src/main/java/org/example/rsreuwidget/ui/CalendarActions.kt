@@ -1,6 +1,5 @@
 package org.example.rsreuwidget.ui
 
-import android.app.AlertDialog
 import org.example.rsreuwidget.schedule.monday
 import org.example.rsreuwidget.schedule.snapshot
 import org.example.rsreuwidget.schedule.sources.rsreu.read_browse_week
@@ -28,23 +27,27 @@ internal fun MainActivity.choose_calendar_export() {
 		return
 	}
 	val week = monday(date)
-	AlertDialog.Builder(this).setTitle(tr(this, "Export to calendar", "Экспорт в календарь", "Exporter vers le calendrier"))
-		.setItems(arrayOf(tr(this, "Selected day", "Выбранный день", "Jour sélectionné"), tr(this, "Selected week", "Выбранная неделя", "Semaine sélectionnée"))) { _, choice ->
-			if (choice == 0) export_days(date.toString(), mapOf(date to lessons))
-			else {
-				val days = linkedMapOf<LocalDate, List<Lesson>>()
-				for (index in 0..6) {
-					val day = week.plusDays(index.toLong())
-					val entries = (if (target == null && mode == null) snapshot(this, day) else target?.let { read_browse_week(this, it, day) })?.lessons
-					if (entries == null) {
-						Toast.makeText(this, tr(this, "Load the full week first", "Сначала загрузите всю неделю", "Chargez d’abord la semaine entière"), Toast.LENGTH_SHORT).show()
-						return@setItems
-					}
-					days[day] = entries
-				}
-				export_days(week.toString() + "-week", days)
+	val (dialog, panel) = makeup_dialog(tr(this, "Export to calendar", "Экспорт в календарь", "Exporter vers le calendrier"))
+	panel.addView(command(tr(this, "Selected day", "Выбранный день", "Jour sélectionné")) {
+		dialog.dismiss()
+		export_days(date.toString(), mapOf(date to lessons))
+	})
+	panel.addView(command(tr(this, "Selected week", "Выбранная неделя", "Semaine sélectionnée")) {
+		dialog.dismiss()
+		val days = linkedMapOf<LocalDate, List<Lesson>>()
+		for (index in 0..6) {
+			val day = week.plusDays(index.toLong())
+			val entries = (if (target == null && mode == null) snapshot(this, day) else target?.let { read_browse_week(this, it, day) })?.lessons
+			if (entries == null) {
+				Toast.makeText(this, tr(this, "Load the full week first", "Сначала загрузите всю неделю", "Chargez d’abord la semaine entière"), Toast.LENGTH_SHORT).show()
+				return@command
 			}
-		}.setNegativeButton(tr(this, "Cancel", "Отмена", "Annuler"), null).show()
+			days[day] = entries
+		}
+		export_days(week.toString() + "-week", days)
+	})
+	panel.addView(command(tr(this, "Cancel", "Отмена", "Annuler")) { dialog.dismiss() })
+	show_makeup_dialog(dialog, panel)
 }
 
 @Suppress("DEPRECATION")

@@ -52,11 +52,11 @@ internal fun MainActivity.theme_footer() {
 		heart_flight.on_catch = { update_score(it) }
 		content.addView(score)
 	} else if (palette == ScheduleTheme.SHHWARE) {
-		val terminal = command(">_") { open_terminal() }.apply {
+		val terminal = command(">_", plain = true) { open_terminal() }.apply {
 			textSize = 32f
 			contentDescription = tr(this@theme_footer, "Open terminal", "Открыть терминал", "Ouvrir le terminal")
 		}
-		content.addView(terminal, LinearLayout.LayoutParams(dp(80), dp(56)).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(8) })
+		content.addView(terminal, LinearLayout.LayoutParams(dp(80), dp(44)).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(8) })
 	} else {
 		content.addView(command(tr(this, "Day overview", "Сводка дня", "Résumé de la journée"), true) {
 			show_day_overview()

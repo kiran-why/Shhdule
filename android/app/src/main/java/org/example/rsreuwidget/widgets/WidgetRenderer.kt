@@ -1,5 +1,7 @@
 package org.example.rsreuwidget.widgets
 
+import org.example.rsreuwidget.themes.lesson_color
+
 import org.example.rsreuwidget.settings.finished_policy
 import org.example.rsreuwidget.settings.text_scale
 
@@ -52,15 +54,7 @@ internal fun has_widgets(context: Context): Boolean =
 
 
 
-private fun type_color(context: Context, type: String): Int {
-	val dark = !schedule_theme(context).light_system_bars
-	return when (type) {
-		"LECTURE" -> if (dark) 0xFF81C784.toInt() else 0xFF28733D.toInt()
-		"PRACTICE" -> if (dark) 0xFF64B5F6.toInt() else 0xFF185FA7.toInt()
-		"LAB" -> if (dark) 0xFFCE93D8.toInt() else 0xFF7846A1.toInt()
-		else -> schedule_theme(context).muted
-	}
-}
+private fun type_color(context: Context, type: String): Int = schedule_theme(context).lesson_color(type)
 
 
 
@@ -79,7 +73,7 @@ private fun lesson_text(context: Context, lesson: Lesson, now: LocalTime): CharS
 	val finished = interval != null && now >= interval.second
 	val current = interval != null && now >= interval.first && now < interval.second
 	val body = SpannableStringBuilder()
-	if (current) body.colored(tr(context, "Now  ", "Сейчас  ", "En cours  "), theme.primary)
+	if (current) body.colored("> ", theme.primary)
 	body.colored(lesson.time, if (current) theme.primary else theme.muted)
 	body.append("\n")
 	if (lesson.type.isNotBlank()) {
@@ -119,12 +113,8 @@ internal fun row_view(context: Context, row: WidgetRow, width: Int, font: Widget
 	RemoteViews(context.packageName, if (schedule_theme(context).system_font) R.layout.schedule_widget_row_rsreu else R.layout.schedule_widget_row).apply {
 		val theme = schedule_theme(context)
 		font.bind(this, R.id.widget_row_text, R.id.widget_row_text_image, row.text, 12f * text_scale(context), theme.primary, width - 38, 20)
-		setInt(R.id.widget_row_card, "setBackgroundColor", if (row.current) when (theme) {
-			ScheduleTheme.SHHWARE -> 0xFF171717.toInt()
-			ScheduleTheme.SOFTPAW -> theme.selected
-			else -> theme.surface
-		} else theme.background)
-		setInt(R.id.widget_row_accent, "setBackgroundColor", if (row.current) theme.primary else theme.border)
+		setInt(R.id.widget_row_card, "setBackgroundColor", theme.background)
+		setInt(R.id.widget_row_accent, "setBackgroundColor", theme.border)
 		setOnClickFillInIntent(R.id.widget_row_card, Intent())
 	}
 
@@ -158,7 +148,7 @@ private fun render_slot(context: Context, views: RemoteViews, font: WidgetText, 
 	}
 	if (body.isEmpty()) body.colored(empty, theme.muted)
 	font.bind(views, label_id, label_image, header, 10f * text_scale(context), theme.muted, width - 26, 1)
-	font.bind(views, title_id, title_image, body, 11f * text_scale(context), theme.primary, width - 26, 8)
+	font.bind(views, title_id, title_image, body, 11f * text_scale(context), theme.primary, width - 26, 4)
 }
 
 
@@ -224,7 +214,7 @@ private fun render_full(context: Context, manager: AppWidgetManager, id: Int, da
 		val intent = Intent(context, ScheduleWidget::class.java).setAction(widget_day_action).putExtra("step", step)
 		val action = PendingIntent.getBroadcast(context, 20 + step, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 		val label = when (step) { -1 -> "<"; 1 -> ">"; else -> tr(context, "Today", "Сегодня", "Aujourd’hui") }
-		font.bind(views, control, image, label, 11f, theme.primary, if (step == 0) width - 108 else 24, 1, true, action)
+		font.bind(views, control, image, label, 11f, theme.primary, if (step == 0) width - 88 else 24, 1, true, action)
 		val description = when (step) {
 			-1 -> tr(context, "Previous day", "Предыдущий день", "Jour précédent")
 			1 -> tr(context, "Next day", "Следующий день", "Jour suivant")
@@ -237,7 +227,7 @@ private fun render_full(context: Context, manager: AppWidgetManager, id: Int, da
 	@Suppress("DEPRECATION")
 	views.setRemoteAdapter(R.id.widget_list, Intent(context, ScheduleListService::class.java)
 		.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id).setData(android.net.Uri.parse("shhdule://widget/$id")))
-	bind_actions(context, views, ScheduleWidget::class.java, font)
+	bind_actions(context, views, ScheduleWidget::class.java)
 	manager.updateAppWidget(id, views)
 	@Suppress("DEPRECATION")
 	manager.notifyAppWidgetViewDataChanged(id, R.id.widget_list)
@@ -245,7 +235,7 @@ private fun render_full(context: Context, manager: AppWidgetManager, id: Int, da
 
 
 
-private fun bind_actions(context: Context, views: RemoteViews, provider: Class<*>, font: WidgetText) {
+private fun bind_actions(context: Context, views: RemoteViews, provider: Class<*>) {
 	val theme = schedule_theme(context)
 	if (theme.name == "CUSTOM") {
 		views.setInt(R.id.widget_root, "setBackgroundColor", theme.background)
@@ -276,9 +266,7 @@ private fun bind_actions(context: Context, views: RemoteViews, provider: Class<*
 	val tasks = Intent(context, MainActivity::class.java).putExtra("open_tasks", true).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
 	val tasks_action = PendingIntent.getActivity(context, 30, tasks, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 	val count = runCatching { read_tasks(context).count { !it.done && it.date <= today().plusDays(1) } }.getOrDefault(0)
-	val label = if (count > 9) "9+" else count.toString()
-	views.setViewVisibility(R.id.widget_tasks_count_frame, if (count > 0) View.VISIBLE else View.GONE)
-	if (count > 0) font.bind(views, R.id.widget_tasks, R.id.widget_tasks_count_image, label, 10f, theme.primary, 20, 1, true)
+	views.setViewVisibility(R.id.widget_tasks_badge, if (count > 0) View.VISIBLE else View.GONE)
 	views.setOnClickPendingIntent(R.id.widget_tasks_frame, tasks_action)
 	views.setContentDescription(R.id.widget_tasks_image, tr(context, "Tasks ($count due soon)", "Задачи ($count срочных)", "Tâches ($count urgentes)"))
 }
@@ -309,8 +297,8 @@ private fun render_next(context: Context, manager: AppWidgetManager, id: Int, da
 	render_slot(context, views, font, width, R.id.widget_next_label, R.id.widget_next_label_image, R.id.widget_next, R.id.widget_next_image, next_label, slots.next,
 		if (lessons == null) "—" else tr(context, "No more classes", "Пар больше нет", "Plus de cours"))
 
-	font.bind(views, R.id.widget_title, R.id.widget_title_image, data.title.substringBefore(" / "), 11f * text_scale(context), theme.primary, width - 84, 1)
-	bind_actions(context, views, NextScheduleWidget::class.java, font)
+	font.bind(views, R.id.widget_title, R.id.widget_title_image, data.title.substringBefore(" / "), 11f * text_scale(context), theme.primary, width - 64, 1)
+	bind_actions(context, views, NextScheduleWidget::class.java)
 	manager.updateAppWidget(id, views)
 }
 

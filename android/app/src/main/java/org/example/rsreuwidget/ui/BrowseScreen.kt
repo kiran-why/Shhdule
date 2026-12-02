@@ -1,6 +1,5 @@
 package org.example.rsreuwidget.ui
 
-import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -16,9 +15,9 @@ import org.example.rsreuwidget.schedule.sources.rsreu.refresh_browse_week
 import org.example.rsreuwidget.settings.settings
 import org.example.rsreuwidget.settings.tr
 import org.example.rsreuwidget.settings.schedule_retry_hint
-import org.example.rsreuwidget.themes.ScheduleTheme
 
 internal fun MainActivity.switch_browse(mode: BrowseMode?) {
+	campus.page = null
 	if (mode != BrowseMode.ROOM) free_rooms_requested = false
 	makeups_open = false
 	tasks_open = false
@@ -41,6 +40,7 @@ internal fun MainActivity.switch_browse(mode: BrowseMode?) {
 
 
 internal fun MainActivity.mode_label(): String = when {
+	campus.page != null -> campus_label(campus.page!!)
 	tasks_open -> tr(this, "Tasks", "Задачи", "Tâches")
 	makeups_open -> tr(this, "Make-up classes", "Отработки", "Rattrapages")
 	browse_mode == BrowseMode.TEACHER -> tr(this, "Teachers", "Преподаватели", "Enseignants")
@@ -86,7 +86,7 @@ internal fun MainActivity.render_browse_controls() {
 		val all = BrowseOption("", tr(this, "All", "Все", "Tous"))
 		val selected = field.options.firstOrNull { it.value == state.filters[field.name] }?.label ?: all.label
 		content.addView(settings_label(label))
-		content.addView(browse_field("$selected  ▾") {
+		content.addView(browse_field("> $selected  ▾") {
 			choose_browse_option(label, listOf(all) + field.options) { option ->
 				val filters = state.filters.toMutableMap()
 				for (later in catalog.filters.drop(index)) filters.remove(later.name)
@@ -104,7 +104,7 @@ internal fun MainActivity.render_browse_controls() {
 		BrowseMode.TEACHER -> tr(this, "Find teacher", "Найти преподавателя", "Trouver un enseignant")
 		BrowseMode.ROOM -> tr(this, "Find room", "Найти аудиторию", "Trouver une salle")
 	}
-	content.addView(browse_field("${state.target?.option?.label ?: label}  ▾") {
+	content.addView(browse_field("> ${state.target?.option?.label ?: label}  ▾") {
 		choose_browse_option(label, catalog.targets) { option ->
 			state.target = BrowseTarget(mode, option, state.filters.toMap())
 			render_schedule()
@@ -116,15 +116,11 @@ internal fun MainActivity.render_browse_controls() {
 
 
 
-internal fun MainActivity.browse_field(label: String, action: () -> Unit): TextView = command(label, action = action).apply {
+internal fun MainActivity.browse_field(label: String, action: () -> Unit): TextView = command(label, plain = true, action = action).apply {
 	gravity = Gravity.CENTER_VERTICAL
-	minHeight = dp(40)
+	minHeight = dp(44)
 	setPadding(dp(10), dp(6), dp(10), dp(6))
-	background = GradientDrawable().apply {
-		setColor(palette.browse_fill)
-		setStroke(dp(1).coerceAtLeast(1), palette.browse_border)
-		if (palette == ScheduleTheme.RSREU) cornerRadius = dp(4).toFloat()
-	}
+	background = null
 	layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) }
 }
 

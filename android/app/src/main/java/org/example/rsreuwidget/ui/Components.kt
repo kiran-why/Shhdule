@@ -28,6 +28,7 @@ import android.widget.LinearLayout
 import android.widget.ListPopupWindow
 import android.widget.TextView
 import org.example.rsreuwidget.MainActivity
+import org.example.rsreuwidget.campus.CampusPage
 import org.example.rsreuwidget.R
 import org.example.rsreuwidget.schedule.web_links
 import org.example.rsreuwidget.settings.tr
@@ -68,14 +69,24 @@ internal fun MainActivity.rule(top_margin: Int = 8) {
 
 
 
-internal fun MainActivity.command(value: String, active: Boolean = false, action: () -> Unit): TextView = text(value, 13f).apply {
+internal fun button_label(value: String): String {
+	val label = value.trim()
+	val body = if (label.startsWith('[') && label.endsWith(']')) label.substring(1, label.length - 1).trim() else label
+	return "[ $body ]"
+}
+
+
+
+internal fun MainActivity.command(value: String, active: Boolean = false, plain: Boolean = false, action: () -> Unit): TextView = text(if (plain) value else button_label(value), 13f).apply {
 	gravity = Gravity.CENTER
-	minHeight = dp(48)
+	minHeight = dp(44)
 	setPadding(dp(2), dp(4), dp(2), dp(4))
-	if (active) {
-		setBackgroundColor(palette.selected)
-		setTextColor(palette.on_selected)
+	if (active && plain) {
+		text = "> " + text
+		isSelected = true
 	}
+	background = null
+	defaultFocusHighlightEnabled = false
 	isClickable = true
 	isFocusable = true
 	setOnClickListener { action() }
@@ -97,6 +108,7 @@ internal fun MainActivity.header() {
 	val top = FrameLayout(this)
 	val logo = ImageView(this).apply {
 		setImageResource(R.drawable.shh_favicon)
+		setColorFilter(palette.primary)
 		setPadding(dp(12), dp(12), dp(12), dp(12))
 		scaleType = ImageView.ScaleType.FIT_CENTER
 		contentDescription = "Shhware"
@@ -109,8 +121,8 @@ internal fun MainActivity.header() {
 		}
 	}
 	if (palette.show_logo)
-		top.addView(logo, FrameLayout.LayoutParams(dp(48), dp(48), Gravity.END or Gravity.CENTER_VERTICAL))
-	val corner = if (settings_open) command("←") { onBackPressed() }.apply {
+		top.addView(logo, FrameLayout.LayoutParams(dp(44), dp(44), Gravity.END or Gravity.CENTER_VERTICAL))
+	val corner = if (settings_open) command("←", plain = true) { onBackPressed() }.apply {
 		textSize = 24f
 		contentDescription = tr(this@header, "Back", "Назад", "Retour")
 	} else ImageView(this).apply {
@@ -122,17 +134,21 @@ internal fun MainActivity.header() {
 		isFocusable = true
 		setOnClickListener { open_navigation_menu() }
 	}
-	top.addView(corner, FrameLayout.LayoutParams(dp(48), dp(48), Gravity.START or Gravity.CENTER_VERTICAL))
-	if (!settings_open || palette.system_font) {
-		top.addView(text(if (settings_open) tr(this, "Schedule", "Расписание", "Emploi du temps") else mode_label(), 16f).apply {
+	top.addView(corner, FrameLayout.LayoutParams(dp(44), dp(44), Gravity.START or Gravity.CENTER_VERTICAL))
+	if (!settings_open) {
+		top.addView(text(mode_label(), 16f).apply {
 			gravity = Gravity.CENTER
 			if (palette.system_font) setTypeface(display_font, Typeface.BOLD)
-		}, FrameLayout.LayoutParams(-1, -1).apply { marginStart = dp(48); marginEnd = dp(48) })
+		}, FrameLayout.LayoutParams(-1, -1).apply { marginStart = dp(44); marginEnd = dp(44) })
 	}
 	if (!settings_open) section_gap(8)
-	content.addView(top, LinearLayout.LayoutParams(-1, dp(48)))
+	content.addView(top, LinearLayout.LayoutParams(-1, dp(44)))
 	val show_cat = !settings_open && palette.cat_height > 0 && cats_enabled(this)
-	if (show_cat) {
+	if (settings_open) {
+		content.addView(text(tr(this, "Settings", "Настройки", "Paramètres"), 18f).apply {
+			gravity = Gravity.CENTER
+		}, LinearLayout.LayoutParams(-1, dp(64)))
+	} else if (show_cat) {
 		section_gap(8)
 		cat.set_softpaw(palette == ScheduleTheme.SOFTPAW)
 		content.addView(cat, LinearLayout.LayoutParams(-1, dp(64)))
@@ -140,7 +156,7 @@ internal fun MainActivity.header() {
 	}
 	if (!settings_open && !show_cat) section_gap(4)
 	rule(if (show_cat) 0 else 8)
-	if (!settings_open) section_gap(8)
+	if (!settings_open && campus.page != CampusPage.LIBRARY) section_gap(8)
 }
 
 
@@ -179,10 +195,11 @@ internal fun MainActivity.settings_label(value: String): TextView = text(value, 
 internal fun MainActivity.choice_row(items: List<String>, selected: Int, on_select: (Int) -> Unit): LinearLayout {
 	val choices = row()
 	val buttons = items.map { item ->
-		text(item, 15f).apply {
+		text(item, 13f).apply {
 			gravity = Gravity.CENTER
 			includeFontPadding = false
-			setPadding(dp(6), 0, dp(6), 0)
+			setPadding(dp(2), dp(4), dp(2), dp(4))
+			minHeight = dp(44)
 			isClickable = true
 			isFocusable = true
 		}
@@ -191,13 +208,14 @@ internal fun MainActivity.choice_row(items: List<String>, selected: Int, on_sele
 		buttons.forEachIndexed { position, button ->
 			val active = position == index
 			button.isSelected = active
-			button.background = field_background(active)
-			button.setTextColor(if (active) palette.on_selected else palette.primary)
+			button.text = (if (active) "> " else "  ") + items[position]
+			button.background = null
+			button.setTextColor(palette.primary)
 		}
 	}
 
 	buttons.forEachIndexed { index, button ->
-		choices.addView(button, LinearLayout.LayoutParams(0, dp(44), 1f).apply {
+		choices.addView(button, LinearLayout.LayoutParams(0, -2, 1f).apply {
 			if (index > 0) marginStart = dp(4)
 		})
 		button.setOnClickListener {
@@ -211,47 +229,54 @@ internal fun MainActivity.choice_row(items: List<String>, selected: Int, on_sele
 
 
 
-internal fun MainActivity.settings_input(value: String): EditText = EditText(this).apply {
+internal fun MainActivity.settings_input(value: String, outlined: Boolean = true): EditText = EditText(this).apply {
 	setSingleLine(true)
 	typeface = display_font
 	textSize = 15f * text_scale(this@settings_input)
 	gravity = Gravity.CENTER_VERTICAL
 	setTextColor(palette.primary)
 	setText(value)
-	minHeight = 0
-	minimumHeight = 0
+	minHeight = dp(44)
+	minimumHeight = dp(44)
 	setPadding(dp(10), 0, dp(10), 0)
-	background = field_background()
+	background = if (outlined) field_background() else ColorDrawable(palette.surface)
+	setHighlightColor(selection_background())
+	terminal_input_style(palette.primary)
+}
+
+
+
+internal fun MainActivity.dropdown_field(label: String): TextView = text("> $label  ▾", 15f).apply {
+	minHeight = dp(44)
+	gravity = Gravity.CENTER_VERTICAL
+	setPadding(dp(10), 0, dp(10), 0)
+	background = null
+	isClickable = true
+	isFocusable = true
 }
 
 
 
 internal fun MainActivity.dropdown(items: List<String>, initial: Int, fonts: Boolean = false, scroll_dialog: Boolean = false, on_select: (Int) -> Unit): TextView {
 	var selected = initial
-	val field = text("${items[selected]}  ▾", 15f).apply {
-		gravity = Gravity.CENTER_VERTICAL
-		setPadding(dp(10), 0, dp(10), 0)
-		background = field_background()
-		isClickable = true
-		isFocusable = true
-	}
+	val field = dropdown_field(items[selected])
 	field.setOnClickListener {
 		val adapter = object : ArrayAdapter<String>(this, android.R.layout.simple_list_item_1, items) {
 			override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
 				val active = position == selected
 				return text((if (active) "> " else "  ") + items[position], 15f,
-					if (active) palette.on_selected else palette.primary).apply {
+					palette.primary).apply {
 					gravity = Gravity.CENTER_VERTICAL
 					minHeight = dp(44)
 					setPadding(dp(10), 0, dp(10), 0)
-					setBackgroundColor(if (active) palette.selected else palette.surface)
+					setBackgroundColor(palette.surface)
 					if (fonts) typeface = this@dropdown.fonts.load(position)
 				}
 			}
 		}
 		fun select(position: Int) {
 			selected = position
-			field.text = "${items[selected]}  ▾"
+			field.text = "> ${items[selected]}  ▾"
 			on_select(position)
 		}
 		if (scroll_dialog) {
@@ -261,7 +286,8 @@ internal fun MainActivity.dropdown(items: List<String>, initial: Int, fonts: Boo
 				this.adapter = adapter
 				divider = null
 				dividerHeight = 0
-				background = field_background()
+				background = ColorDrawable(palette.surface)
+				selector = ColorDrawable(selection_background())
 				overScrollMode = View.OVER_SCROLL_NEVER
 				setOnItemClickListener { _, _, position, _ ->
 					dialog.dismiss()
@@ -284,7 +310,8 @@ internal fun MainActivity.dropdown(items: List<String>, initial: Int, fonts: Boo
 			popup.anchorView = field
 			popup.width = field.width
 			popup.isModal = true
-			popup.setBackgroundDrawable(field_background())
+			popup.setBackgroundDrawable(ColorDrawable(palette.surface))
+			popup.setListSelector(ColorDrawable(selection_background()))
 			popup.setAdapter(adapter)
 			popup.setOnItemClickListener { _, _, position, _ ->
 				popup.dismiss()
@@ -294,4 +321,11 @@ internal fun MainActivity.dropdown(items: List<String>, initial: Int, fonts: Boo
 		}
 	}
 	return field
+}
+
+
+
+internal fun MainActivity.selection_background(): Int {
+	if (palette.name == "CUSTOM") return palette.selected
+	return if (palette.light_system_bars) 0xFFE0E0E0.toInt() else 0xFF252525.toInt()
 }

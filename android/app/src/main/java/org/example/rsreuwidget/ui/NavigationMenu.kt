@@ -1,5 +1,6 @@
 package org.example.rsreuwidget.ui
 
+import org.example.rsreuwidget.campus.CampusPage
 import android.app.Dialog
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
@@ -62,11 +63,12 @@ internal fun MainActivity.open_navigation_menu() {
 	panel.addView(scroller, LinearLayout.LayoutParams(-1, 0, 1f))
 
 	fun item(parent: LinearLayout, icon: Int, label: String, active: Boolean = false, settings_item: Boolean = false, action: () -> Unit) {
-		val color = if (active) palette.on_selected else palette.primary
+		val color = if (active && palette.name == "CUSTOM") palette.on_selected else palette.primary
 		val entry = row().apply {
-			minimumHeight = dp(52)
-			setPadding(dp(12), dp(6), dp(12), dp(6))
-			if (active) setBackgroundColor(palette.selected)
+			minimumHeight = dp(38)
+			setPadding(dp(4), dp(2), dp(4), dp(2))
+			isSelected = active
+			if (active) setBackgroundColor(selection_background())
 			isClickable = true
 			isFocusable = true
 			contentDescription = label
@@ -74,18 +76,20 @@ internal fun MainActivity.open_navigation_menu() {
 				dialog.dismiss()
 				if (settings_item && settings_open) return@setOnClickListener
 				if (terminal_screen != null) close_terminal()
+				if (!settings_item) campus.page = null
 				settings_open = false
 				free_rooms_requested = false
 				action()
 			}
 		}
+		entry.addView(text(if (active) ">" else " ", 14f, color), LinearLayout.LayoutParams(dp(18), -2))
 		entry.addView(ImageView(this).apply {
 			setImageResource(icon)
 			setColorFilter(color)
 			setPadding(dp(4), dp(8), dp(4), dp(8))
 			scaleType = ImageView.ScaleType.FIT_CENTER
 			importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-		}, LinearLayout.LayoutParams(dp(32), dp(40)).apply { marginEnd = dp(12) })
+		}, LinearLayout.LayoutParams(dp(28), dp(32)).apply { marginEnd = dp(6) })
 		entry.addView(text(label, 14f, color), LinearLayout.LayoutParams(0, -2, 1f))
 		parent.addView(entry, LinearLayout.LayoutParams(-1, -2))
 	}
@@ -94,12 +98,20 @@ internal fun MainActivity.open_navigation_menu() {
 			setMargins(0, dp(8), 0, dp(8))
 		})
 	}
-	item(navigation, R.drawable.navigation_groups, tr(this, "Groups", "Группы", "Groupes"), !settings_open && !makeups_open && !tasks_open && browse_mode == null) {
+	item(navigation, R.drawable.navigation_groups, tr(this, "Groups", "Группы", "Groupes"), !settings_open && !makeups_open && !tasks_open && campus.page == null && browse_mode == null) {
 		switch_browse(null)
 	}
 	if (settings(this).university == "rsreu") {
 		item(navigation, R.drawable.navigation_teachers, tr(this, "Teachers", "Преподаватели", "Enseignants"), !settings_open && browse_mode == BrowseMode.TEACHER) { switch_browse(BrowseMode.TEACHER) }
 		item(navigation, R.drawable.navigation_rooms, tr(this, "Rooms", "Аудитории", "Salles"), !settings_open && browse_mode == BrowseMode.ROOM) { switch_browse(BrowseMode.ROOM) }
+	}
+	if (settings(this).university == "rsreu" && CampusPage.values().any { org.example.rsreuwidget.campus.campus_page_enabled(this, it) }) {
+		separator(navigation)
+		if (org.example.rsreuwidget.campus.campus_page_enabled(this, CampusPage.ATTESTATION)) item(navigation, R.drawable.navigation_attestation, campus_label(CampusPage.ATTESTATION), !settings_open && campus.page == CampusPage.ATTESTATION) { open_campus(CampusPage.ATTESTATION) }
+		if (org.example.rsreuwidget.campus.campus_page_enabled(this, CampusPage.LIBRARY)) item(navigation, R.drawable.navigation_library, campus_label(CampusPage.LIBRARY), !settings_open && campus.page == CampusPage.LIBRARY) { open_campus(CampusPage.LIBRARY) }
+		if (org.example.rsreuwidget.campus.campus_page_enabled(this, CampusPage.CONTACTS)) item(navigation, R.drawable.navigation_contacts, campus_label(CampusPage.CONTACTS), !settings_open && campus.page == CampusPage.CONTACTS) { open_campus(CampusPage.CONTACTS) }
+		if (org.example.rsreuwidget.campus.campus_page_enabled(this, CampusPage.MAP)) item(navigation, R.drawable.navigation_rooms, campus_label(CampusPage.MAP), !settings_open && campus.page == CampusPage.MAP) { open_campus(CampusPage.MAP) }
+		if (org.example.rsreuwidget.campus.campus_page_enabled(this, CampusPage.QA)) item(navigation, R.drawable.navigation_library, campus_label(CampusPage.QA), !settings_open && campus.page == CampusPage.QA) { open_campus(CampusPage.QA) }
 	}
 	separator(navigation)
 	item(navigation, R.drawable.navigation_makeups, tr(this, "Make-up classes", "Отработки", "Rattrapages"), !settings_open && makeups_open) {

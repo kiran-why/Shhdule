@@ -1,7 +1,6 @@
 package org.example.rsreuwidget.ui
 
 import android.app.Activity
-import android.app.AlertDialog
 import android.content.Context
 import android.content.ComponentName
 import android.content.pm.PackageManager
@@ -12,6 +11,10 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.drawable.Icon
 import android.widget.Toast
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.view.Gravity
+import org.example.rsreuwidget.R
 import org.example.rsreuwidget.MainActivity
 import org.example.rsreuwidget.settings.tr
 import java.io.File
@@ -22,6 +25,7 @@ import java.net.URL
 private const val icon_import_request = 220
 private const val icon_export_request = 221
 private const val rsreu_icon_url = "https://rasp.rsreu.ru/img/favicon.png"
+private val launcher_aliases = listOf("Default", "Softpaw", "Terminal")
 
 private fun custom_icon(context: Context) = File(context.filesDir, "custom-launcher-icon.png")
 
@@ -66,30 +70,88 @@ private fun MainActivity.pin_icon(id: String, icon: Icon) {
 
 
 
-private fun MainActivity.select_launcher_icon(softpaw: Boolean) {
-	val selected = ComponentName(packageName, "$packageName.Launcher${if (softpaw) "Softpaw" else "Default"}")
-	val previous = ComponentName(packageName, "$packageName.Launcher${if (softpaw) "Default" else "Softpaw"}")
+private fun MainActivity.active_launcher_icon(): Int = launcher_aliases.indexOfFirst { alias ->
+	val state = packageManager.getComponentEnabledSetting(ComponentName(packageName, "$packageName.Launcher$alias"))
+	state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED ||
+		(alias == "Default" && state == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT)
+}.coerceAtLeast(0)
+
+
+
+private fun MainActivity.launcher_icon_labels(): List<String> = listOf(
+	tr(this, "Original", "Оригинал", "Original"), "Softpaw", "Terminal"
+)
+
+
+
+internal fun MainActivity.app_icon_picker(): android.widget.TextView {
+	val labels = launcher_icon_labels()
+	val field = dropdown_field(labels[active_launcher_icon()])
+	field.setOnClickListener {
+		choose_app_icon { field.text = "> ${labels[active_launcher_icon()]}  ▾" }
+	}
+	return field
+}
+
+
+
+private fun MainActivity.select_launcher_icon(name: String): Boolean {
+	val selected = ComponentName(packageName, "$packageName.Launcher$name")
 	val result = runCatching {
-		// Enable the new launcher entry first; MainActivity stays enabled for widgets.
 		packageManager.setComponentEnabledSetting(selected, PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP)
-		packageManager.setComponentEnabledSetting(previous, PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP)
+		for (other in launcher_aliases.filterNot { it == name }) {
+			packageManager.setComponentEnabledSetting(ComponentName(packageName, "$packageName.Launcher$other"), PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP)
+		}
 	}
 	Toast.makeText(this, if (result.isSuccess) tr(this,"Icon changed; launcher may take a moment", "Значок изменён; лаунчер может обновиться не сразу", "Icône modifiée ; actualisation du lanceur en attente") else tr(this,"Icon change failed","Не удалось сменить значок","Échec du changement d’icône"),Toast.LENGTH_LONG).show()
+	return result.isSuccess
+}
+
+
+private fun MainActivity.confirm_icon_preview(bitmap: Bitmap, id: String) {
+	val (dialog, panel) = makeup_dialog(tr(this, "Icon preview", "Предпросмотр значка", "Aperçu de l’icône"))
+	panel.addView(ImageView(this).apply {
+		setImageBitmap(bitmap)
+		scaleType = ImageView.ScaleType.FIT_CENTER
+		contentDescription = tr(this@confirm_icon_preview, "Shortcut icon", "Значок ярлыка", "Icône du raccourci")
+	}, LinearLayout.LayoutParams(dp(96), dp(96)).apply { gravity = Gravity.CENTER_HORIZONTAL })
+	panel.addView(command(tr(this, "Create shortcut", "Создать ярлык", "Créer le raccourci")) {
+		dialog.dismiss()
+		pin_icon(id, Icon.createWithBitmap(bitmap))
+	})
+	show_makeup_dialog(dialog, panel)
 }
 
 
 
 @Suppress("DEPRECATION")
-internal fun MainActivity.choose_app_icon() {
-	val choices = arrayOf(tr(this,"Original","Оригинал","Original"), "Softpaw", "RSREU (shortcut, online)",
-		tr(this,"Choose custom image","Выбрать своё изображение","Choisir une image"),
-		tr(this,"Use saved custom icon","Использовать свой значок","Utiliser l’icône enregistrée"),
+internal fun MainActivity.choose_app_icon(on_changed: () -> Unit = {}) {
+	val choices = launcher_icon_labels() + listOf(tr(this, "RSREU (shortcut, online)", "РГРТУ (ярлык, онлайн)", "RSREU (raccourci, en ligne)"),
+		tr(this,"Custom image (shortcut)","Своё изображение (ярлык)","Image personnalisée (raccourci)"),
+		tr(this,"Saved custom shortcut","Сохранённый свой ярлык","Raccourci personnalisé enregistré"),
 		tr(this,"Export/share custom PNG","Экспорт/поделиться PNG","Exporter/partager PNG"))
-	AlertDialog.Builder(this).setTitle(tr(this,"App icon / shortcuts","Значок приложения / ярлыки","Icône / raccourcis"))
-		.setItems(choices) { _, choice -> when (choice) {
-			0 -> select_launcher_icon(false)
-			1 -> select_launcher_icon(true)
-			2 -> {
+	val (dialog, panel) = makeup_dialog(tr(this,"App icon / shortcuts","Значок приложения / ярлыки","Icône / raccourcis"))
+	val selected = active_launcher_icon()
+	val resources = listOf(R.drawable.shh_favicon, R.drawable.theme_paw_button, R.drawable.launcher_terminal)
+	val saved_preview = custom_icon(this).takeIf { it.isFile }?.let { BitmapFactory.decodeFile(it.path) }
+	for ((choice, label) in choices.withIndex()) {
+		val active = choice == selected
+		val entry = row()
+		entry.addView(text(if (active) ">" else " ", 14f), LinearLayout.LayoutParams(dp(18), -2))
+		if (choice < resources.size || choice == 5 && saved_preview != null) {
+			entry.addView(ImageView(this).apply {
+				if (choice < resources.size) setImageResource(resources[choice]) else setImageBitmap(saved_preview)
+				scaleType = ImageView.ScaleType.FIT_CENTER
+				setPadding(dp(4), dp(4), dp(4), dp(4))
+			}, LinearLayout.LayoutParams(dp(52), dp(52)))
+		}
+		val button = command(label, plain = true) {
+			dialog.dismiss()
+			when (choice) {
+			in launcher_aliases.indices -> {
+				if (select_launcher_icon(launcher_aliases[choice])) on_changed()
+			}
+			3 -> {
 				Toast.makeText(this,"Loading RSREU icon…",Toast.LENGTH_SHORT).show()
 				Thread {
 					val result = runCatching {
@@ -100,18 +162,25 @@ internal fun MainActivity.choose_app_icon() {
 							decode_icon(connection.inputStream)
 						} finally { connection.disconnect() }
 					}
-					runOnUiThread { if (!isDestroyed && !isFinishing) result.onSuccess { pin_icon("rsreu", Icon.createWithBitmap(it)) }
+					runOnUiThread { if (!isDestroyed && !isFinishing) result.onSuccess { confirm_icon_preview(it, "rsreu") }
 						.onFailure { Toast.makeText(this,"RSREU icon unavailable",Toast.LENGTH_SHORT).show() } }
 				}.start()
 			}
-			3 -> runCatching { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE), icon_import_request) }
-			4 -> custom_icon(this).takeIf { it.isFile }?.let { file -> BitmapFactory.decodeFile(file.path)?.let { pin_icon("custom", Icon.createWithBitmap(it)) } }
+			4 -> runCatching { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE), icon_import_request) }
+			5 -> custom_icon(this).takeIf { it.isFile }?.let { file -> BitmapFactory.decodeFile(file.path)?.let { confirm_icon_preview(it, "custom") } }
 				?: Toast.makeText(this,"Choose an image first",Toast.LENGTH_SHORT).show()
-			5 -> if (custom_icon(this).isFile) runCatching {
+			6 -> if (custom_icon(this).isFile) runCatching {
 				startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).setType("image/png").addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE,"shhdule-icon.png"), icon_export_request)
 			} else Toast.makeText(this,"Choose an image first",Toast.LENGTH_SHORT).show()
 			else -> Unit
-		} }.setNegativeButton(android.R.string.cancel,null).show()
+		}
+		}
+		button.gravity = Gravity.CENTER_VERTICAL
+		entry.addView(button, LinearLayout.LayoutParams(0, -2, 1f))
+		entry.setOnClickListener { button.performClick() }
+		panel.addView(entry)
+	}
+	show_makeup_dialog(dialog, panel)
 }
 
 
@@ -130,7 +199,7 @@ internal fun MainActivity.finish_icon_action(request: Int, result: Int, data: In
 				catch (error: Exception) { file.failWrite(output); throw error }
 				bitmap
 			}
-			runOnUiThread { if (!isDestroyed && !isFinishing) decoded.onSuccess { pin_icon("custom", Icon.createWithBitmap(it)) }
+			runOnUiThread { if (!isDestroyed && !isFinishing) decoded.onSuccess { confirm_icon_preview(it, "custom") }
 				.onFailure { Toast.makeText(this,"Invalid image",Toast.LENGTH_SHORT).show() } }
 		}.start()
 	} else {

@@ -19,7 +19,6 @@ import org.example.rsreuwidget.settings.cat_choice
 import org.example.rsreuwidget.settings.resolved_cat_choice
 import org.example.rsreuwidget.settings.finished_policy
 import org.example.rsreuwidget.settings.launch_screen
-import org.example.rsreuwidget.settings.cats_enabled
 import org.example.rsreuwidget.settings.sounds_enabled
 import org.example.rsreuwidget.settings.background_enabled
 import org.example.rsreuwidget.settings.text_scale
@@ -38,6 +37,7 @@ internal class ExtraSettings(private val activity: MainActivity) {
 	private lateinit var makeup_reminders: CheckBox
 	private lateinit var task_reminders: CheckBox
 	private lateinit var cats: CheckBox
+	private var cats_changed = false
 	private lateinit var sounds: CheckBox
 	private lateinit var background: CheckBox
 	private lateinit var changes: CheckBox
@@ -78,7 +78,8 @@ internal class ExtraSettings(private val activity: MainActivity) {
 
 
 	fun render_pets() = with(activity) {
-		cats = toggle(tr(this, "Show pets", "Показывать питомцев", "Afficher les compagnons"), cats_enabled(this))
+		cats = toggle(tr(this, "Show pets", "Показывать питомцев", "Afficher les compagnons"), prefs.getBoolean("cats_enabled", true))
+		cats.setOnCheckedChangeListener { _, _ -> cats_changed = true }
 		sounds = toggle(tr(this, "Pet sounds", "Звуки питомцев", "Sons des compagnons"), sounds_enabled(this))
 		section_gap(8)
 		val preview = ImageView(this).apply {
@@ -128,21 +129,23 @@ internal class ExtraSettings(private val activity: MainActivity) {
 
 	fun render_notifications() = with(activity) {
 		select(tr(this, "Class reminders (approximate)", "Напоминания о парах (примерно)", "Rappels de cours (approximatifs)"), reminder_values.map { if (it == 0) tr(this, "Off", "Выкл.", "Désactivé") else tr(this, "$it min before", "За $it мин", "$it min avant") }, reminder_values.indexOf(reminder)) { reminder = reminder_values[it] }
-		makeup_reminders = toggle(tr(this, "Make-up reminders (one day before)", "Напоминания об отработках (за сутки)", "Rappels de rattrapage (la veille)"), prefs.getInt("makeup_reminder_minutes", 1440) > 0)
-		task_reminders = toggle(tr(this, "Task reminders (one day before)", "Напоминания о задачах (за сутки)", "Rappels de tâches (la veille)"), prefs.getBoolean("task_reminders", true))
+		makeup_reminders = toggle(tr(this, "Make-up reminders (one day before)", "Напоминания об отработках (за сутки)", "Rappels de rattrapage (la veille)"), prefs.getInt("makeup_reminder_minutes", 0) > 0)
+		task_reminders = toggle(tr(this, "Task reminders (one day before)", "Напоминания о задачах (за сутки)", "Rappels de tâches (la veille)"), prefs.getBoolean("task_reminders", false))
 		changes = toggle(tr(this, "Schedule change notifications", "Уведомления об изменениях расписания", "Notifications de modification des cours"), prefs.getBoolean("notify_changes", false))
 	}
 
 
 
 	fun render_updates() = with(activity) {
-		updates = toggle(tr(this, "Automatic update checks", "Автоматическая проверка обновлений", "Recherche automatique des mises à jour"), prefs.getBoolean("check_updates", true))
+		updates = toggle(tr(this, "Automatic update checks", "Автоматическая проверка обновлений", "Recherche automatique des mises à jour"), prefs.getBoolean("check_updates", false))
 	}
 
 
 
 	fun save() {
-		prefs.edit().putBoolean("translate_subjects", translated_subjects.isChecked).putBoolean("cats_enabled", cats.isChecked).putBoolean("sounds_enabled", sounds.isChecked)
+		val editor = prefs.edit()
+		if (cats_changed) editor.putBoolean("cats_enabled", cats.isChecked)
+		editor.putBoolean("translate_subjects", translated_subjects.isChecked).putBoolean("sounds_enabled", sounds.isChecked)
 			.putBoolean("background_enabled", background.isChecked).putInt("cat_choice", chosen_cat).putInt("text_scale", size)
 			.putInt("finished_policy", finished).putInt("launch_screen", launch).putInt("reminder_minutes", reminder)
 			.putInt("makeup_reminder_minutes", if (makeup_reminders.isChecked) 1440 else 0).putBoolean("task_reminders", task_reminders.isChecked).putBoolean("notify_changes", changes.isChecked).putBoolean("check_updates", updates.isChecked).apply()

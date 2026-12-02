@@ -7,6 +7,15 @@
         <item name="android:statusBarColor">#000000</item>
         <item name="android:navigationBarColor">#000000</item>
         <item name="android:colorAccent">#FFFFFF</item>
+        <item name="android:colorControlHighlight">#335F5F5F</item>
+        <item name="android:editTextStyle">@style/TerminalEditText</item>
+        <item name="android:autoCompleteTextViewStyle">@style/TerminalAutoCompleteText</item>
+    </style>
+    <style name="TerminalEditText" parent="android:style/Widget.Material.EditText">
+        <item name="android:textCursorDrawable">@drawable/terminal_cursor</item>
+    </style>
+    <style name="TerminalAutoCompleteText" parent="android:style/Widget.Material.AutoCompleteTextView">
+        <item name="android:textCursorDrawable">@drawable/terminal_cursor</item>
     </style>
     <style name="NavigationDrawerAnimation">
         <item name="android:windowEnterAnimation">@anim/drawer_enter</item>

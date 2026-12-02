@@ -23,6 +23,7 @@ import java.util.Locale
 import org.example.rsreuwidget.effects.MatrixRainView
 import org.example.rsreuwidget.pets.CatView
 import org.example.rsreuwidget.settings.tr
+import org.example.rsreuwidget.ui.terminal_input_style
 
 internal class TerminalScreen(context: Context, private val font: Typeface, private val cat: CatView,
 	private val on_free: () -> Unit, private val on_exit: () -> Unit) : LinearLayout(context) {
@@ -42,9 +43,9 @@ internal class TerminalScreen(context: Context, private val font: Typeface, priv
 		val top = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
 		top.addView(button("←", 24f) { on_exit() }.apply {
 			contentDescription = tr(context, "Back", "Назад", "Retour")
-		}, LayoutParams(dp(48), dp(48)))
+		}, LayoutParams(dp(44), dp(44)))
 		top.addView(label("Shhware / Terminal", 15f), LayoutParams(0, -2, 1f))
-		addView(top, LayoutParams(-1, dp(48)))
+		addView(top, LayoutParams(-1, dp(44)))
 		if (cats_enabled(context)) addView(cat, LayoutParams(-1, dp(64)))
 		add_rule()
 		history.addView(output, android.widget.FrameLayout.LayoutParams(-1, -2))
@@ -66,6 +67,7 @@ internal class TerminalScreen(context: Context, private val font: Typeface, priv
 			typeface = font
 			textSize = 15f
 			setTextColor(Color.WHITE)
+			terminal_input_style(Color.WHITE, show_prompt = false)
 			contentDescription = tr(context, "Command", "Команда", "Commande")
 			setBackgroundColor(Color.TRANSPARENT)
 			setPadding(dp(4), 0, dp(4), 0)
@@ -79,11 +81,11 @@ internal class TerminalScreen(context: Context, private val font: Typeface, priv
 				} else false
 			}
 		}
-		prompt.addView(input, LayoutParams(0, dp(48), 1f))
+		prompt.addView(input, LayoutParams(0, dp(44), 1f))
 		prompt.addView(button("↵", 22f) { submit() }.apply {
 			contentDescription = tr(context, "Run command", "Выполнить команду", "Exécuter la commande")
-		}, LayoutParams(dp(48), dp(48)))
-		addView(prompt, LayoutParams(-1, dp(48)))
+		}, LayoutParams(dp(44), dp(44)))
+		addView(prompt, LayoutParams(-1, dp(44)))
 		setOnApplyWindowInsetsListener { view, insets ->
 			@Suppress("DEPRECATION")
 			val bars = android.graphics.Rect(insets.systemWindowInsetLeft, insets.systemWindowInsetTop,

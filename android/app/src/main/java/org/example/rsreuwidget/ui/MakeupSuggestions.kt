@@ -96,9 +96,11 @@ internal fun MainActivity.makeup_input(value: String, candidates: List<String>):
 	textSize = 15f * text_scale(this@makeup_input)
 	gravity = Gravity.CENTER_VERTICAL
 	setTextColor(palette.primary)
-	background = field_background()
+	background = android.graphics.drawable.ColorDrawable(palette.surface)
+	setHighlightColor(selection_background())
+	terminal_input_style(palette.primary)
 	threshold = 1
-	setDropDownBackgroundDrawable(field_background())
+	setDropDownBackgroundDrawable(android.graphics.drawable.ColorDrawable(palette.surface))
 	val suggestions = MakeupSuggestionAdapter(this@makeup_input, candidates)
 	setAdapter(suggestions)
 	setText(value, false)

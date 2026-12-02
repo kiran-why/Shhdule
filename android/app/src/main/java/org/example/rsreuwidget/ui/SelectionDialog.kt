@@ -26,10 +26,10 @@ internal fun MainActivity.choose_browse_option(label: String, options: List<Brow
 	dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
 	val heading = row().apply {
 		addView(text(label, 15f), LinearLayout.LayoutParams(0, -2, 1f))
-		addView(command("×") { dialog.dismiss() }.apply {
+		addView(command("×", plain = true) { dialog.dismiss() }.apply {
 			textSize = 25f
 			contentDescription = tr(this@choose_browse_option, "Close", "Закрыть", "Fermer")
-		}, LinearLayout.LayoutParams(dp(48), dp(48)))
+		}, LinearLayout.LayoutParams(dp(44), dp(44)))
 	}
 	val search = settings_input("").apply {
 		hint = tr(this@choose_browse_option, "Search", "Поиск", "Rechercher")
@@ -43,7 +43,7 @@ internal fun MainActivity.choose_browse_option(label: String, options: List<Brow
 		isVerticalFadingEdgeEnabled = false
 		isHorizontalFadingEdgeEnabled = false
 		overScrollMode = View.OVER_SCROLL_NEVER
-		selector = RippleDrawable(ColorStateList.valueOf((palette.accent and 0x00FFFFFF) or 0x22000000),
+		selector = RippleDrawable(ColorStateList.valueOf(selection_background()),
 			null, ColorDrawable(Color.WHITE))
 	}
 	val list_height = minOf(dp(280), resources.displayMetrics.heightPixels / 3,
@@ -56,8 +56,8 @@ internal fun MainActivity.choose_browse_option(label: String, options: List<Brow
 		}
 		setPadding(dp(12), dp(2), dp(12), dp(8))
 		isFocusableInTouchMode = true
-		addView(heading, LinearLayout.LayoutParams(-1, dp(48)))
-		addView(search, LinearLayout.LayoutParams(-1, dp(40)))
+		addView(heading, LinearLayout.LayoutParams(-1, dp(44)))
+		addView(search, LinearLayout.LayoutParams(-1, dp(44)))
 		addView(list, LinearLayout.LayoutParams(-1, list_height).apply { topMargin = dp(6) })
 	}
 	val visible = options.toMutableList()

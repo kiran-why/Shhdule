@@ -18,7 +18,7 @@ internal fun class_count(count: Int, language: String): String {
 
 
 internal fun expired_cache_keys(keys: Set<String>, current_week: LocalDate): List<String> {
-	val pattern = Regex("^(?:v3:[0-9]+:|v4:sheets:|v5:custom:).+:(\\d{4}-\\d{2}-\\d{2})(?::error)?$")
+	val pattern = Regex("^(?:v3:[0-9]+:|v4:sheets:|v5:custom:).+:(\\d{4}-\\d{2}-\\d{2})(?::error|:empty_candidate)?$")
 	return keys.filter { key ->
 		val match = pattern.matchEntire(key) ?: return@filter false
 		try {
