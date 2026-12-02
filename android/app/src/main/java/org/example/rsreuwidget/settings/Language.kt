@@ -1,6 +1,7 @@
 package org.example.rsreuwidget.settings
 
 import android.content.Context
+import org.example.rsreuwidget.schedule.translate_subject
 import java.util.Locale
 
 internal fun interface_language(context: Context): String = preferences(context).getString("language", "en") ?: "en"
@@ -52,4 +53,24 @@ internal fun display_status(context: Context, status: String): String {
 			result = result.replace(from, to)
 	}
 	return result.replaceFirstChar { it.titlecase(interface_locale(context)) }
+}
+
+
+
+internal fun display_subject(context: Context, title: String): String =
+	translate_subject(title, interface_language(context), preferences(context).getBoolean("translate_subjects", false))
+
+
+
+internal fun schedule_retry_hint(context: Context): String = tr(context,
+	"Try disabling your VPN and refreshing the schedule.",
+	"Попробуйте отключить VPN и обновить расписание.",
+	"Essayez de désactiver votre VPN et d’actualiser l’emploi du temps.")
+
+
+
+internal fun schedule_load_failed(status: String, has_data: Boolean): Boolean {
+	if (status.isBlank() || status == "Waiting for sync" || status == "Invalid cache; refresh") return false
+	if (status.contains("No timetable published", ignoreCase = true) || status.contains("Week not listed", ignoreCase = true)) return false
+	return status.endsWith(" / CACHE") || !has_data
 }

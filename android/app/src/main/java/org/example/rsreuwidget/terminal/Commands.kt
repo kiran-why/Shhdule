@@ -91,6 +91,16 @@ internal fun help_text(): String = listOf(
 	"ls" to "virtual files",
 	"fortune" to "random message",
 	"sudo" to "virtual root check",
+	"schedule" to "today's classes",
+	"tomorrow" to "tomorrow's classes",
+	"next" to "next cached class",
+	"tasks" to "pending tasks",
+	"makeup" to "make-up classes",
+	"free" to "open room search",
+	"ping" to "check schedule server via HTTP",
+	"theme" to "current theme",
+	"cowsay TEXT" to "ASCII cow",
+	"vim" to "escape Vim",
 	"clear" to "clear screen",
 	"exit" to "return to schedule"
 ).joinToString("\n", postfix = "\n") { (command, description) ->

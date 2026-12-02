@@ -4,6 +4,7 @@ import android.os.Handler
 import android.os.Looper
 import android.content.Intent
 import org.example.rsreuwidget.ui.finish_export
+import org.example.rsreuwidget.ui.finish_icon_action
 import org.example.rsreuwidget.settings.launch_screen
 import org.example.rsreuwidget.settings.cats_enabled
 import org.example.rsreuwidget.ui.check_for_updates
@@ -77,6 +78,7 @@ class MainActivity : Activity() {
 	internal val browse_states = BrowseMode.values().associateWith { BrowseState() }
 	internal val browse_executor = Executors.newSingleThreadExecutor()
 	internal val browse_pending = mutableSetOf<String>()
+	internal var free_rooms_requested = false
 	internal val browse_errors = mutableMapOf<String, String>()
 	internal var terminal_screen: TerminalScreen? = null
 	internal var schedule_scroll_y = 0
@@ -198,6 +200,7 @@ class MainActivity : Activity() {
 	override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
 		super.onActivityResult(requestCode, resultCode, data)
 		finish_export(requestCode, resultCode, data)
+		finish_icon_action(requestCode, resultCode, data)
 	}
 
 

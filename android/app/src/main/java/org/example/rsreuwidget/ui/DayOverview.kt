@@ -17,6 +17,7 @@ import org.example.rsreuwidget.schedule.sources.rsreu.read_browse_week
 import org.example.rsreuwidget.schedule.today
 import org.example.rsreuwidget.schedule.widget_slots
 import org.example.rsreuwidget.settings.interface_language
+import org.example.rsreuwidget.settings.display_subject
 import org.example.rsreuwidget.settings.tr
 
 internal fun MainActivity.show_day_overview() {
@@ -57,10 +58,10 @@ internal fun MainActivity.show_day_overview() {
 			selected_date == today() -> widget_slots(lessons, now)
 			else -> WidgetSlots(emptyList(), timed.filter { it.second.first == start }.map { it.first })
 		}
-		if (slots.current.isNotEmpty()) panel.addView(text(tr(this, "Now: ", "Сейчас: ", "En cours : ") + slots.current.joinToString(" / ") { it.title }))
+		if (slots.current.isNotEmpty()) panel.addView(text(tr(this, "Now: ", "Сейчас: ", "En cours : ") + slots.current.joinToString(" / ") { display_subject(this, it.title) }))
 		if (slots.next.isNotEmpty()) {
 			panel.addView(text(tr(this, "Next: ", "Следующая пара: ", "Prochain cours : ") + slots.next.first().time))
-			panel.addView(text(slots.next.joinToString(" / ") { it.title }))
+			panel.addView(text(slots.next.joinToString(" / ") { display_subject(this, it.title) }))
 		} else if (timed.isNotEmpty() && selected_date <= today()) {
 			panel.addView(text(tr(this, "No more scheduled classes.", "Больше занятий по расписанию нет.", "Plus de cours prévus."), 13f, muted))
 		}

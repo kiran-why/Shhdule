@@ -37,6 +37,7 @@ import org.example.rsreuwidget.schedule.class_break
 import org.example.rsreuwidget.settings.display_parity
 import org.example.rsreuwidget.settings.display_status
 import org.example.rsreuwidget.settings.show_teachers
+import org.example.rsreuwidget.settings.display_subject
 import org.example.rsreuwidget.settings.tr
 import org.example.rsreuwidget.themes.ScheduleTheme
 import org.example.rsreuwidget.themes.schedule_theme
@@ -52,7 +53,7 @@ internal fun has_widgets(context: Context): Boolean =
 
 
 private fun type_color(context: Context, type: String): Int {
-	val dark = schedule_theme(context) == ScheduleTheme.SHHWARE
+	val dark = !schedule_theme(context).light_system_bars
 	return when (type) {
 		"LECTURE" -> if (dark) 0xFF81C784.toInt() else 0xFF28733D.toInt()
 		"PRACTICE" -> if (dark) 0xFF64B5F6.toInt() else 0xFF185FA7.toInt()
@@ -86,7 +87,7 @@ private fun lesson_text(context: Context, lesson: Lesson, now: LocalTime): CharS
 		body.append(" · ")
 	}
 	val start = body.length
-	body.colored(lesson.title.ifBlank { tr(context, "Check changes", "Проверьте изменения", "Vérifiez les modifications") }, if (finished) theme.muted else theme.primary)
+	body.colored(display_subject(context, lesson.title).ifBlank { tr(context, "Check changes", "Проверьте изменения", "Vérifiez les modifications") }, if (finished) theme.muted else theme.primary)
 	if (finished) body.setSpan(StrikethroughSpan(), start, body.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
 	if (lesson.rooms.isNotBlank()) body.colored("\n" + lesson.rooms.replace("REMOTE", tr(context, "Remote", "Дистант", "À distance")), theme.muted)
 	if (show_teachers(context) && lesson.teachers.isNotBlank()) body.colored("\n" + teacher_rows(lesson.teachers).joinToString("\n"), theme.muted)
@@ -121,7 +122,7 @@ internal fun row_view(context: Context, row: WidgetRow, width: Int, font: Widget
 		setInt(R.id.widget_row_card, "setBackgroundColor", if (row.current) when (theme) {
 			ScheduleTheme.SHHWARE -> 0xFF171717.toInt()
 			ScheduleTheme.SOFTPAW -> theme.selected
-			ScheduleTheme.RSREU -> theme.surface
+			else -> theme.surface
 		} else theme.background)
 		setInt(R.id.widget_row_accent, "setBackgroundColor", if (row.current) theme.primary else theme.border)
 		setOnClickFillInIntent(R.id.widget_row_card, Intent())
@@ -151,7 +152,7 @@ private fun render_slot(context: Context, views: RemoteViews, font: WidgetText, 
 			body.colored(compact_type(context, lesson.type), type_color(context, lesson.type))
 			body.append(" · ")
 		}
-		body.append(lesson.title.ifBlank { tr(context, "Check changes", "Проверьте изменения", "Vérifiez les modifications") })
+		body.append(display_subject(context, lesson.title).ifBlank { tr(context, "Check changes", "Проверьте изменения", "Vérifiez les modifications") })
 		if (lesson.rooms.isNotBlank()) body.colored("\n" + lesson.rooms.replace("REMOTE", tr(context, "Remote", "Дистант", "À distance")), theme.muted)
 		if (show_teachers(context) && lesson.teachers.isNotBlank()) body.colored("\n" + teacher_rows(lesson.teachers).joinToString("\n"), theme.muted)
 	}
@@ -205,6 +206,7 @@ private fun render_full(context: Context, manager: AppWidgetManager, id: Int, da
 		ScheduleTheme.SHHWARE -> R.layout.schedule_widget
 		ScheduleTheme.SOFTPAW -> R.layout.schedule_widget_softpaw
 		ScheduleTheme.RSREU -> R.layout.schedule_widget_rsreu
+		else -> R.layout.schedule_widget
 	})
 	val parity = display_parity(context, data.parity)
 	font.bind(views, R.id.widget_title, R.id.widget_title_image, listOf(data.title, parity).filter { it.isNotBlank() }.joinToString(" · "), 12f * text_scale(context), theme.primary, width - 40, 2)
@@ -245,6 +247,11 @@ private fun render_full(context: Context, manager: AppWidgetManager, id: Int, da
 
 private fun bind_actions(context: Context, views: RemoteViews, provider: Class<*>, font: WidgetText) {
 	val theme = schedule_theme(context)
+	if (theme.name == "CUSTOM") {
+		views.setInt(R.id.widget_root, "setBackgroundColor", theme.background)
+		views.setInt(R.id.widget_refresh_image, "setColorFilter", theme.primary)
+		views.setInt(R.id.widget_tasks_image, "setColorFilter", theme.primary)
+	}
 	val full = provider == ScheduleWidget::class.java
 	val date = if (full) widget_date(context) else today()
 	val intent = Intent(context, MainActivity::class.java).putExtra("open_schedule_date", date.toString()).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
@@ -286,6 +293,7 @@ private fun render_next(context: Context, manager: AppWidgetManager, id: Int, da
 		ScheduleTheme.SHHWARE -> R.layout.next_schedule_widget
 		ScheduleTheme.SOFTPAW -> R.layout.next_schedule_widget_softpaw
 		ScheduleTheme.RSREU -> R.layout.next_schedule_widget_rsreu
+		else -> R.layout.next_schedule_widget
 	})
 	val lessons = data.lessons
 	val slots = widget_slots(lessons.orEmpty(), now)

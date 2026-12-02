@@ -16,6 +16,8 @@ import org.example.rsreuwidget.schedule.snapshot
 import org.example.rsreuwidget.schedule.today
 import org.example.rsreuwidget.settings.Settings
 import org.example.rsreuwidget.settings.display_status
+import org.example.rsreuwidget.settings.schedule_retry_hint
+import org.example.rsreuwidget.settings.schedule_load_failed
 import org.example.rsreuwidget.settings.faculties
 import org.example.rsreuwidget.settings.interface_language
 import org.example.rsreuwidget.settings.preferences
@@ -30,7 +32,8 @@ import org.example.rsreuwidget.workers.request_refresh
 internal fun MainActivity.update_settings_status() {
 	val week = monday(selected_date)
 	val data = snapshot(this, selected_date)
-	settings_status?.text = "${tr(this, "Status", "Статус", "État")} ($week): ${display_status(this, data.status)}"
+	settings_status?.text = "${tr(this, "Status", "Статус", "État")} ($week): ${display_status(this, data.status)}" +
+		if (settings(this).group.isNotBlank() && schedule_load_failed(data.status, data.lessons != null)) "\n${schedule_retry_hint(this)}" else ""
 }
 
 
@@ -63,7 +66,7 @@ internal fun MainActivity.render_settings() {
 	var selected_font = fonts.saved()
 	var selected_theme = palette.ordinal
 	var selected_language = listOf("en", "ru", "fr").indexOf(interface_language(this)).coerceAtLeast(0)
-	var selected_university = if (config.university == "sheets") 1 else 0
+	var selected_university = when (config.university) { "sheets" -> 1; "custom" -> 2; else -> 0 }
 	val faculty_label = settings_label(tr(this, "Faculty", "Факультет", "Faculté"))
 	val faculty = settings_input(faculties.firstOrNull { it.first == config.faculty }?.second.orEmpty()).apply {
 		hint = "ФЭ"
@@ -73,14 +76,18 @@ internal fun MainActivity.render_settings() {
 		hint = tr(this@render_settings, "Group number", "Номер группы", "Numéro du groupe")
 		setHintTextColor(muted)
 	}
+	val source_label = settings_label(tr(this, "HTTPS JSON URL ({group}, {week})", "HTTPS JSON URL ({group}, {week})", "URL JSON HTTPS ({group}, {week})"))
+	val source_input = settings_input(config.source_url).apply { hint = "https://example.org/schedule?group={group}&week={week}" }
 	fun update_source_fields() {
-		faculty.visibility = if (selected_university == 1) View.GONE else View.VISIBLE
+		faculty.visibility = if (selected_university != 0) View.GONE else View.VISIBLE
 		faculty_label.visibility = faculty.visibility
+		source_label.visibility = if (selected_university == 2) View.VISIBLE else View.GONE
+		source_input.visibility = source_label.visibility
 	}
 	val extra = ExtraSettings(this)
 	settings_section(tr(this, "University and group", "Университет и группа", "Université et groupe"))
 	content.addView(settings_label(tr(this, "University", "Университет", "Université")))
-	content.addView(choice_row(listOf("Радик", "Политех"), selected_university) {
+	content.addView(choice_row(listOf("Радик", "Политех", tr(this, "Custom", "Свой", "Perso.")), selected_university) {
 		selected_university = it
 		update_source_fields()
 	})
@@ -88,6 +95,8 @@ internal fun MainActivity.render_settings() {
 	content.addView(faculty, LinearLayout.LayoutParams(-1, dp(40)))
 	content.addView(settings_label(tr(this, "Group", "Группа", "Groupe")))
 	content.addView(group, LinearLayout.LayoutParams(-1, dp(40)))
+	content.addView(source_label)
+	content.addView(source_input, LinearLayout.LayoutParams(-1, dp(56)))
 	update_source_fields()
 	settings_section(tr(this, "Schedule", "Расписание", "Emploi du temps"))
 	val teachers = CheckBox(this).apply {
@@ -107,7 +116,9 @@ internal fun MainActivity.render_settings() {
 	content.addView(settings_label(tr(this, "Language", "Язык", "Langue")))
 	content.addView(dropdown(listOf("English", "Русский", "Français"), selected_language) { selected_language = it }, LinearLayout.LayoutParams(-1, dp(44)))
 	content.addView(settings_label(tr(this, "Theme", "Тема", "Thème")))
-	content.addView(dropdown(ScheduleTheme.values().map { it.label }, selected_theme) { selected_theme = it }, LinearLayout.LayoutParams(-1, dp(40)))
+	content.addView(dropdown(ScheduleTheme.values().map { if (it.name == "CUSTOM") "Custom / ${org.example.rsreuwidget.themes.custom_theme(this).label}" else it.label }, selected_theme) { selected_theme = it }, LinearLayout.LayoutParams(-1, dp(40)))
+	content.addView(command(tr(this, "Theme editor", "Конструктор темы", "Éditeur de thème")) { open_theme_editor() })
+	content.addView(command(tr(this, "App icon / shortcut", "Значок приложения / ярлык", "Icône / raccourci")) { choose_app_icon() })
 	content.addView(settings_label(tr(this, "Font", "Шрифт", "Police")))
 	val preview = text(tr(this, "Example: Read the source, Luke.", "Пример: Читай исходники, Люк.", "Exemple : Lis le code source, Luke."), 14f, muted).apply {
 		typeface = fonts.load(selected_font)
@@ -127,6 +138,9 @@ internal fun MainActivity.render_settings() {
 	extra.render_updates()
 	content.addView(command(tr(this, "Check for updates", "Проверить обновления", "Rechercher des mises à jour")) { check_for_updates(true) })
 
+	settings_section(tr(this, "System", "Система", "Système"))
+	content.addView(command(tr(this, "Diagnostics", "Диагностика", "Diagnostic")) { show_diagnostics() })
+	content.addView(command(tr(this, "Cache management", "Управление кешем", "Gestion du cache")) { manage_cache() })
 	rule()
 	content.addView(command(tr(this, "Save", "Сохранить", "Enregistrer"), true) {
 		val name = group.text.toString().trim()
@@ -134,7 +148,7 @@ internal fun MainActivity.render_settings() {
 			group.error = tr(this, "Enter a group number", "Введите номер группы", "Saisissez un numéro de groupe")
 			return@command
 		}
-		val faculty_id = if (selected_university == 1) config.faculty else {
+		val faculty_id = if (selected_university != 0) config.faculty else {
 			val abbreviation = faculty.text.toString().trim()
 			val match = faculties.firstOrNull { it.second.equals(abbreviation, ignoreCase = true) }
 			if (match == null) {
@@ -144,7 +158,12 @@ internal fun MainActivity.render_settings() {
 			}
 			match.first
 		}
-		val new_config = Settings(name, faculty_id, if (selected_university == 1) "sheets" else "rsreu")
+		val source_url = source_input.text.toString().trim()
+		if (selected_university == 2 && runCatching { org.example.rsreuwidget.schedule.sources.custom.custom_url(source_url, name, monday(today())) }.isFailure) {
+			source_input.error = "HTTPS URL with {group} and {week} required"
+			return@command
+		}
+		val new_config = Settings(name, faculty_id, when (selected_university) { 1 -> "sheets"; 2 -> "custom"; else -> "rsreu" }, source_url)
 		interface_font = fonts.load(selected_font)
 		preferences(this).edit().putInt("interface_font", selected_font)
 			.putString("interface_theme", ScheduleTheme.values()[selected_theme].name).apply()

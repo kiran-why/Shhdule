@@ -15,6 +15,7 @@ import org.example.rsreuwidget.widgets.render_widgets
 import org.example.rsreuwidget.workers.request_reminder_check
 import org.example.rsreuwidget.workers.configure_reminders
 import org.example.rsreuwidget.settings.interface_locale
+import org.example.rsreuwidget.settings.display_subject
 import org.example.rsreuwidget.settings.tr
 import org.example.rsreuwidget.themes.ScheduleTheme
 import java.time.DayOfWeek
@@ -94,7 +95,7 @@ internal fun MainActivity.render_makeups() {
 	for (subject in subjects) {
 		val arrow = if (subject.collapsed) "▾" else "▴"
 		val heading = row()
-		val title = browse_field("${subject.title} (${subject.slots.size})  $arrow") {
+		val title = browse_field("${display_subject(this, subject.title)} (${subject.slots.size})  $arrow") {
 			update_makeups(subjects.map { if (it.id == subject.id) it.copy(collapsed = !it.collapsed) else it })
 		}.apply { setTypeface(display_font, Typeface.BOLD) }
 		heading.addView(title, LinearLayout.LayoutParams(0, -2, 1f))
@@ -102,7 +103,7 @@ internal fun MainActivity.render_makeups() {
 			tr(this, "Rename subject", "Переименовать предмет", "Renommer la matière")) { rename_makeup_subject(subjects, subject) })
 		heading.addView(subject_icon(org.example.rsreuwidget.R.drawable.makeup_delete,
 			tr(this, "Delete subject", "Удалить предмет", "Supprimer la matière")) {
-			confirm_makeup_delete(tr(this, "Delete ${subject.title} and all its sessions?", "Удалить ${subject.title} и все отработки по нему?", "Supprimer ${subject.title} et tous ses rattrapages ?")) {
+			confirm_makeup_delete(tr(this, "Delete ${display_subject(this, subject.title)} and all its sessions?", "Удалить ${display_subject(this, subject.title)} и все отработки по нему?", "Supprimer ${display_subject(this, subject.title)} et tous ses rattrapages ?")) {
 				update_makeups(subjects.filterNot { it.id == subject.id })
 			}
 		})

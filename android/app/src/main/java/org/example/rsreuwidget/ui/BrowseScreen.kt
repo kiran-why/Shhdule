@@ -15,9 +15,11 @@ import org.example.rsreuwidget.schedule.sources.rsreu.read_browse_week
 import org.example.rsreuwidget.schedule.sources.rsreu.refresh_browse_week
 import org.example.rsreuwidget.settings.settings
 import org.example.rsreuwidget.settings.tr
+import org.example.rsreuwidget.settings.schedule_retry_hint
 import org.example.rsreuwidget.themes.ScheduleTheme
 
 internal fun MainActivity.switch_browse(mode: BrowseMode?) {
+	if (mode != BrowseMode.ROOM) free_rooms_requested = false
 	makeups_open = false
 	tasks_open = false
 	browse_mode = mode
@@ -26,7 +28,13 @@ internal fun MainActivity.switch_browse(mode: BrowseMode?) {
 	if (mode != null) {
 		val state = browse_states.getValue(mode)
 		if (state.catalog == null) load_catalog(mode, false)
-		else load_browse_week(false)
+		else {
+			load_browse_week(false)
+			if (mode == BrowseMode.ROOM && free_rooms_requested) {
+				free_rooms_requested = false
+				find_free_rooms(state.catalog!!, state.filters)
+			}
+		}
 	} else load_selected_week()
 }
 
@@ -59,7 +67,10 @@ internal fun MainActivity.render_browse_controls() {
 		}
 	}
 	if (state.loading) content.addView(text(tr(this, "Loading list…", "Загрузка списка…", "Chargement de la liste…"), 12f, muted))
-	if (state.error.isNotBlank()) content.addView(text(state.error, 12f, muted))
+	if (state.error.isNotBlank()) {
+		content.addView(text(state.error, 12f, muted))
+		content.addView(text(schedule_retry_hint(this), 12f, muted))
+	}
 	if (catalog == null) {
 		if (!state.loading) content.addView(browse_field(tr(this, "[ Load list ]", "[ Загрузить список ]", "[ Charger ]")) { load_catalog(mode, true) })
 		return
@@ -137,7 +148,13 @@ internal fun MainActivity.load_catalog(mode: BrowseMode, force: Boolean) {
 			if (isDestroyed) return@runOnUiThread
 			state.loading = false
 			result.onSuccess { state.catalog = it }.onFailure { state.error = it.message ?: "Network error" }
-			if (browse_visible(mode)) render_schedule()
+			if (browse_visible(mode)) {
+				render_schedule()
+				if (mode == BrowseMode.ROOM && free_rooms_requested) {
+					free_rooms_requested = false
+					state.catalog?.let { find_free_rooms(it, state.filters) }
+				}
+			} else if (mode == BrowseMode.ROOM) free_rooms_requested = false
 		}
 	}
 }

@@ -37,11 +37,14 @@ import org.example.rsreuwidget.schedule.sources.rsreu.read_browse_week
 import org.example.rsreuwidget.schedule.today
 import org.example.rsreuwidget.settings.display_parity
 import org.example.rsreuwidget.settings.display_status
+import org.example.rsreuwidget.settings.schedule_retry_hint
+import org.example.rsreuwidget.settings.schedule_load_failed
 import org.example.rsreuwidget.settings.display_type
 import org.example.rsreuwidget.settings.interface_language
 import org.example.rsreuwidget.settings.interface_locale
 import org.example.rsreuwidget.settings.settings
 import org.example.rsreuwidget.settings.show_teachers
+import org.example.rsreuwidget.settings.display_subject
 import org.example.rsreuwidget.settings.tr
 import org.example.rsreuwidget.themes.ScheduleTheme
 import org.example.rsreuwidget.workers.request_refresh
@@ -70,9 +73,9 @@ internal fun MainActivity.change_date(date: LocalDate) {
 
 
 private fun MainActivity.lesson_type_color(type: String): Int = when (type) {
-	"LECTURE" -> if (palette == ScheduleTheme.SHHWARE) 0xFF81C784.toInt() else 0xFF28733D.toInt()
-	"PRACTICE" -> if (palette == ScheduleTheme.SHHWARE) 0xFF64B5F6.toInt() else 0xFF185FA7.toInt()
-	"LAB" -> if (palette == ScheduleTheme.SHHWARE) 0xFFCE93D8.toInt() else 0xFF7846A1.toInt()
+	"LECTURE" -> if (!palette.light_system_bars) 0xFF81C784.toInt() else 0xFF28733D.toInt()
+	"PRACTICE" -> if (!palette.light_system_bars) 0xFF64B5F6.toInt() else 0xFF185FA7.toInt()
+	"LAB" -> if (!palette.light_system_bars) 0xFFCE93D8.toInt() else 0xFF7846A1.toInt()
 	else -> muted
 }
 
@@ -147,6 +150,15 @@ internal fun MainActivity.render_schedule() {
 		}
 		content.addView(text(status, 12f, muted))
 	}
+	if (mode == null && settings(this).group.isNotBlank()) {
+		val original = snapshot(this, selected_date)
+		if (schedule_load_failed(original.status, original.lessons != null)) {
+			content.addView(text(display_status(this, original.status), 12f, muted))
+			content.addView(text(schedule_retry_hint(this), 12f, muted))
+		}
+	} else if (browse_key != null && browse_errors.containsKey(browse_key)) {
+		content.addView(text(schedule_retry_hint(this), 12f, muted))
+	}
 	if (mode == BrowseMode.ROOM && lessons != null && selected_date == today()) {
 		val now = moscow_time().format(DateTimeFormatter.ofPattern("HH:mm"))
 		val active = lessons.filter { now >= it.time.substringBefore('–') && now < it.time.substringAfter('–') }
@@ -215,7 +227,7 @@ internal fun MainActivity.render_schedule() {
 					setColor(palette.background)
 				}
 			})
-			content.addView(text(lesson.title.ifBlank { tr(this, "Check changes", "Проверьте изменения", "Vérifiez les modifications") }, 17f, if (finished) muted else palette.primary).apply {
+			content.addView(text(display_subject(this, lesson.title).ifBlank { tr(this, "Check changes", "Проверьте изменения", "Vérifiez les modifications") }, 17f, if (finished) muted else palette.primary).apply {
 				if (finished) paintFlags = paintFlags or Paint.STRIKE_THRU_TEXT_FLAG
 				if (current) setTypeface(display_font, Typeface.BOLD)
 			})

@@ -75,6 +75,7 @@ internal fun MainActivity.open_navigation_menu() {
 				if (settings_item && settings_open) return@setOnClickListener
 				if (terminal_screen != null) close_terminal()
 				settings_open = false
+				free_rooms_requested = false
 				action()
 			}
 		}

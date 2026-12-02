@@ -1,0 +1,68 @@
+package org.example.rsreuwidget.ui
+
+import android.app.AlertDialog
+import android.widget.Toast
+import androidx.work.WorkManager
+import org.example.rsreuwidget.MainActivity
+import org.example.rsreuwidget.schedule.snapshot
+import org.example.rsreuwidget.schedule.monday
+import org.example.rsreuwidget.schedule.today
+import org.example.rsreuwidget.schedule.sources.rsreu.browse_cache
+import org.example.rsreuwidget.settings.preferences
+import org.example.rsreuwidget.settings.settings
+import org.example.rsreuwidget.settings.tr
+import org.example.rsreuwidget.widgets.render_widgets
+import org.example.rsreuwidget.workers.request_refresh
+import java.util.concurrent.TimeUnit
+
+private fun schedule_cache_keys(activity: MainActivity): List<String> = preferences(activity).all.keys.filter {
+	it.startsWith("v3:") || it.startsWith("v4:sheets:") || it.startsWith("v5:custom:")
+}
+
+
+
+private fun cache_summary(activity: MainActivity): String {
+	val keys = schedule_cache_keys(activity)
+	val values = preferences(activity).all
+	val browse = browse_cache(activity).all
+	val bytes = keys.sumOf { values[it]?.toString()?.toByteArray(Charsets.UTF_8)?.size?.toLong() ?: 0L } +
+		browse.values.sumOf { it.toString().toByteArray(Charsets.UTF_8).size.toLong() }
+	return "Group weeks: ${keys.count { !it.endsWith(":error") }}\nTeacher/room weeks: ${browse.size}\nCached data: ${bytes / 1024} KiB (payload, not disk size)"
+}
+
+
+
+internal fun MainActivity.show_diagnostics() {
+	val config = settings(this)
+	val status = snapshot(this, selected_date).status
+	val app = applicationContext
+	val heading = "Shhdule ${packageManager.getPackageInfo(packageName, 0).versionName}\nAndroid ${android.os.Build.VERSION.RELEASE}\nSource: ${config.university}\nGroup: ${config.group}\nWeek: ${monday(selected_date)}\nSync: $status\n\n${cache_summary(this)}"
+	val dialog = AlertDialog.Builder(this).setTitle(tr(this,"Diagnostics","Диагностика","Diagnostic"))
+		.setMessage("$heading\n\nWorkManager: checking…").setPositiveButton(android.R.string.ok, null).show()
+	Thread {
+		val states = listOf("schedule-hourly", "widget-clock", "class-reminders").joinToString("\n") { name ->
+			val state = runCatching { WorkManager.getInstance(app).getWorkInfosForUniqueWork(name).get(5, TimeUnit.SECONDS)
+				.joinToString(", ") { it.state.name }.ifBlank { "not scheduled" } }.getOrDefault("unknown")
+			"$name: $state"
+		}
+		runOnUiThread { if (dialog.isShowing && !isDestroyed) dialog.setMessage("$heading\n\n$states") }
+	}.start()
+}
+
+
+
+internal fun MainActivity.manage_cache() {
+	AlertDialog.Builder(this).setTitle(tr(this,"Cache management","Управление кешем","Gestion du cache"))
+		.setMessage(cache_summary(this) + "\n\n" + tr(this,"Clear downloaded schedules? Tasks, make-ups and settings are kept.","Очистить загруженные расписания? Задачи, отработки и настройки сохранятся.","Effacer les emplois du temps téléchargés ? Les tâches, rattrapages et paramètres sont conservés."))
+		.setNegativeButton(android.R.string.cancel, null).setPositiveButton(tr(this,"Clear and reload","Очистить и загрузить","Effacer et recharger")) { _, _ ->
+			val editor = preferences(this).edit()
+			for (key in schedule_cache_keys(this)) editor.remove(key)
+			editor.apply()
+			browse_cache(this).edit().clear().apply()
+			update_settings_status()
+			render_widgets(this)
+			request_refresh(this, monday(selected_date))
+			if (monday(selected_date) != monday(today())) request_refresh(this)
+			Toast.makeText(this,tr(this,"Cache cleared; refreshing","Кеш очищен; обновляем","Cache effacé ; actualisation"),Toast.LENGTH_SHORT).show()
+		}.show()
+}

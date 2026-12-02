@@ -1,6 +1,8 @@
 package org.example.rsreuwidget.schedule
 
 import android.content.Context
+import org.example.rsreuwidget.schedule.sources.custom.custom_url
+import org.example.rsreuwidget.schedule.sources.custom.download_custom_week
 import java.io.IOException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
@@ -18,6 +20,7 @@ import org.jsoup.HttpStatusException
 internal fun official_url(context: Context, date: LocalDate = today()): String {
 	val config = settings(context)
 	if (config.university == "sheets") return sheets_source
+	if (config.university == "custom") return custom_url(config.source_url, config.group, monday(date))
 	val cache = preferences(context).getString(week_key(config, monday(date)), null)
 	val group_id = cache?.let { runCatching { JSONObject(it).getInt("group_id") }.getOrNull() }
 		?: return "$rsreu_site?faculty=${config.faculty}"
@@ -35,7 +38,9 @@ internal fun refresh_data(context: Context, requested_week: LocalDate = monday(t
 
 	try {
 		var group_id = 0
-		val parsed = if (config.university == "sheets") {
+		val parsed = if (config.university == "custom") {
+			download_custom_week(config, week)
+		} else if (config.university == "sheets") {
 			parse_sheet(download_workbook(), config.group, week)
 		} else {
 			val result = download_rsreu_week(config, week)

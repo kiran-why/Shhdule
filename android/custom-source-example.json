@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "group": "620",
+  "week": "2026-11-30",
+  "parity": "DENOMINATOR",
+  "days": [
+    [
+      {
+        "time": "08:10–09:45",
+        "title": "Physics",
+        "type": "LECTURE",
+        "rooms": "404",
+        "teachers": "Example teacher"
+      }
+    ],
+    [],
+    [],
+    [],
+    [],
+    [],
+    []
+  ]
+}

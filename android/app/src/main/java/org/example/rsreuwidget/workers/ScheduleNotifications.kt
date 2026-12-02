@@ -26,6 +26,7 @@ import org.example.rsreuwidget.schedule.snapshot
 import org.example.rsreuwidget.schedule.lesson_interval
 import org.example.rsreuwidget.settings.preferences
 import org.example.rsreuwidget.settings.settings
+import org.example.rsreuwidget.settings.display_subject
 import org.example.rsreuwidget.settings.tr
 
 private fun send_notice(context: Context, channel: String, id: Int, title: String, message: String): Boolean {
@@ -77,7 +78,7 @@ private fun remind_classes(context: Context) {
 	if (store.getString("date", "") != date.toString()) store.edit().clear().putString("date", date.toString()).apply()
 	if (store.getBoolean(key, false)) return
 	val title = tr(context, "Class in $minutes min", "Пара через $minutes мин", "Cours dans $minutes min")
-	val message = next.value.joinToString(" / ") { (_, lesson) -> listOf(lesson.title, lesson.rooms).filter { it.isNotBlank() }.joinToString(" · ") }
+	val message = next.value.joinToString(" / ") { (_, lesson) -> listOf(display_subject(context, lesson.title), lesson.rooms).filter { it.isNotBlank() }.joinToString(" · ") }
 	if (send_notice(context, "classes", key.hashCode(), title, message)) store.edit().putBoolean(key, true).apply()
 }
 
@@ -104,7 +105,7 @@ private fun remind_makeups(context: Context) {
 			val key = "$day|${subject.id}|${slot.id}|$start"
 			if (history.getBoolean(key, false)) continue
 			val title = if (day > date) tr(context, "Make-up class tomorrow", "Завтра отработка", "Rattrapage demain") else tr(context, "Make-up class today", "Сегодня отработка", "Rattrapage aujourd’hui")
-			val message = listOf(subject.title, tr(context, "Class $number at $start", "Пара $number в $start", "Cours $number à $start"), slot.teacher, slot.room).filter { it.isNotBlank() }.joinToString(" · ")
+			val message = listOf(display_subject(context, subject.title), tr(context, "Class $number at $start", "Пара $number в $start", "Cours $number à $start"), slot.teacher, slot.room).filter { it.isNotBlank() }.joinToString(" · ")
 			if (send_notice(context, "makeups", ("makeup|$key").hashCode(), title, message)) history.edit().putBoolean(key, true).apply()
 		}
 	}

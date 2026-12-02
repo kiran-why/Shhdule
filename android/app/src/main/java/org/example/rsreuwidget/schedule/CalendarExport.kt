@@ -27,7 +27,7 @@ private fun fold_ical(line: String): String {
 
 internal fun export_calendar(date: LocalDate, lessons: List<Lesson>): String = export_calendar(mapOf(date to lessons))
 
-internal fun export_calendar(days: Map<LocalDate, List<Lesson>>): String {
+internal fun export_calendar(days: Map<LocalDate, List<Lesson>>, subject_name: (String) -> String = { it }): String {
 	val format = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'").withZone(ZoneOffset.UTC)
 	val zone = ZoneId.of("Europe/Moscow")
 	val stamp = format.format(Instant.now())
@@ -38,7 +38,7 @@ internal fun export_calendar(days: Map<LocalDate, List<Lesson>>): String {
 		val identity = "$date|${lesson.time}|${lesson.title}|${lesson.type}|${lesson.rooms}|${lesson.teachers}|${lesson.groups}"
 		lines.addAll(listOf("BEGIN:VEVENT", "UID:${UUID.nameUUIDFromBytes(identity.toByteArray(Charsets.UTF_8))}@shh-schedule", "DTSTAMP:$stamp",
 			"DTSTART:${format.format(date.atTime(start).atZone(zone).toInstant())}", "DTEND:${format.format(date.atTime(end).atZone(zone).toInstant())}",
-			"SUMMARY:${escape_ical(lesson.title)}", "LOCATION:${escape_ical(lesson.rooms)}",
+			"SUMMARY:${escape_ical(subject_name(lesson.title))}", "LOCATION:${escape_ical(lesson.rooms)}",
 			"DESCRIPTION:${escape_ical(listOf(lesson.type, lesson.teachers, lesson.groups, lesson.note).filter { it.isNotBlank() }.joinToString("\n"))}", "END:VEVENT"))
 	}
 	lines.add("END:VCALENDAR")

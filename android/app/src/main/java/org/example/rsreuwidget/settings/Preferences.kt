@@ -7,7 +7,7 @@ internal val faculties = listOf(1 to "ФРТ", 2 to "ФЭ", 3 to "ФАИТУ", 4
 
 
 
-internal data class Settings(val group: String, val faculty: Int, val university: String = "rsreu")
+internal data class Settings(val group: String, val faculty: Int, val university: String = "rsreu", val source_url: String = "")
 
 
 
@@ -17,7 +17,7 @@ internal fun preferences(context: Context): SharedPreferences = context.getShare
 
 internal fun settings(context: Context): Settings {
 	val prefs = preferences(context)
-	return Settings(prefs.getString("group", "").orEmpty(), prefs.getInt("faculty", 2), prefs.getString("university", "rsreu") ?: "rsreu")
+	return Settings(prefs.getString("group", "").orEmpty(), prefs.getInt("faculty", 2), prefs.getString("university", "rsreu") ?: "rsreu", prefs.getString("custom_source_url", "").orEmpty())
 }
 
 
@@ -28,5 +28,5 @@ internal fun show_teachers(context: Context): Boolean = preferences(context).get
 
 internal fun save_settings(context: Context, config: Settings, teachers: Boolean, language: String) {
 	preferences(context).edit().putString("group", config.group).putInt("faculty", config.faculty)
-		.putBoolean("show_teachers", teachers).putString("language", language).putString("university", config.university).apply()
+		.putBoolean("show_teachers", teachers).putString("language", language).putString("university", config.university).putString("custom_source_url", config.source_url).apply()
 }

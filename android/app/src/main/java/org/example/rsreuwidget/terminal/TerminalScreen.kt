@@ -25,7 +25,7 @@ import org.example.rsreuwidget.pets.CatView
 import org.example.rsreuwidget.settings.tr
 
 internal class TerminalScreen(context: Context, private val font: Typeface, private val cat: CatView,
-	private val on_exit: () -> Unit) : LinearLayout(context) {
+	private val on_free: () -> Unit, private val on_exit: () -> Unit) : LinearLayout(context) {
 	private val output = label("", 13f)
 	private val history = ScrollView(context)
 	private val display = FrameLayout(context)
@@ -152,6 +152,18 @@ internal class TerminalScreen(context: Context, private val font: Typeface, priv
 			return
 		}
 		append("$ $command")
+		if (name == "free") { on_free(); return }
+		if (name == "ping") {
+			append("Checking source…\n")
+			Thread {
+				val result = runCatching { source_ping(context.applicationContext) }.getOrElse { "Source unavailable: ${it.javaClass.simpleName}\n" }
+				post { if (isAttachedToWindow) append(result) }
+			}.start()
+			return
+		}
+		if (name == "cowsay" || name.startsWith("cowsay ")) { append(cow_text(command.substringAfter(' ', ""))); return }
+		val response = runCatching { student_command(context, name) }.getOrElse { "Unable to read local data.\n" }
+		if (response != null) { append(response); return }
 		when (name) {
 			"help" -> append(help_text())
 			"voice" -> {

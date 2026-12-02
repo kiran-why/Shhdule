@@ -34,6 +34,7 @@ internal class ExtraSettings(private val activity: MainActivity) {
 	private var size = prefs.getInt("text_scale", 100).let { if (it in sizes) it else 100 }
 	private val reminder_values = listOf(0, 15, 30, 45, 60)
 	private var reminder = prefs.getInt("reminder_minutes", 0).let { if (it in reminder_values) it else 0 }
+	private lateinit var translated_subjects: CheckBox
 	private lateinit var makeup_reminders: CheckBox
 	private lateinit var task_reminders: CheckBox
 	private lateinit var cats: CheckBox
@@ -117,6 +118,9 @@ internal class ExtraSettings(private val activity: MainActivity) {
 
 
 	fun render_schedule_options() = with(activity) {
+		translated_subjects = toggle(tr(this, "Translate subject names", "Переводить названия предметов", "Traduire les noms des matières"), prefs.getBoolean("translate_subjects", false))
+		content.addView(text(tr(this, "Uses the interface language. Unknown subjects stay in the original language.", "Используется язык интерфейса. Незнакомые предметы остаются на языке оригинала.", "Utilise la langue de l’interface. Les matières inconnues restent dans leur langue d’origine."), 12f, muted))
+		section_gap(8)
 		select(tr(this, "Finished classes", "Прошедшие пары", "Cours terminés"), listOf(tr(this, "Collapsed (expandable)", "Сворачивать (можно раскрыть)", "Repliés (dépliables)"), tr(this, "Always visible", "Всегда показывать", "Toujours afficher"), tr(this, "Hide completely", "Полностью скрывать", "Masquer complètement")), finished) { finished = it }
 	}
 
@@ -138,7 +142,7 @@ internal class ExtraSettings(private val activity: MainActivity) {
 
 
 	fun save() {
-		prefs.edit().putBoolean("cats_enabled", cats.isChecked).putBoolean("sounds_enabled", sounds.isChecked)
+		prefs.edit().putBoolean("translate_subjects", translated_subjects.isChecked).putBoolean("cats_enabled", cats.isChecked).putBoolean("sounds_enabled", sounds.isChecked)
 			.putBoolean("background_enabled", background.isChecked).putInt("cat_choice", chosen_cat).putInt("text_scale", size)
 			.putInt("finished_policy", finished).putInt("launch_screen", launch).putInt("reminder_minutes", reminder)
 			.putInt("makeup_reminder_minutes", if (makeup_reminders.isChecked) 1440 else 0).putBoolean("task_reminders", task_reminders.isChecked).putBoolean("notify_changes", changes.isChecked).putBoolean("check_updates", updates.isChecked).apply()

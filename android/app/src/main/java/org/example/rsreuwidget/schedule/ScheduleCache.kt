@@ -13,7 +13,7 @@ import org.example.rsreuwidget.settings.settings
 import org.json.JSONArray
 import org.json.JSONObject
 
-internal fun week_key(config: Settings, week: LocalDate): String = if (config.university == "rsreu") "v3:${config.faculty}:${config.group}:$week" else "v4:sheets:${config.group}:$week"
+internal fun week_key(config: Settings, week: LocalDate): String = if (config.university == "rsreu") "v3:${config.faculty}:${config.group}:$week" else if (config.university == "custom") "v5:custom:${java.security.MessageDigest.getInstance("SHA-256").digest(config.source_url.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it.toInt() and 255) }}:${config.group}:$week" else "v4:sheets:${config.group}:$week"
 
 
 

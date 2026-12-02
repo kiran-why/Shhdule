@@ -13,6 +13,7 @@ import org.example.rsreuwidget.MainActivity
 import org.example.rsreuwidget.schedule.Lesson
 import org.example.rsreuwidget.schedule.export_calendar
 import org.example.rsreuwidget.schedule.lesson_interval
+import org.example.rsreuwidget.settings.display_subject
 import org.example.rsreuwidget.settings.tr
 
 private const val export_request = 201
@@ -53,7 +54,7 @@ private fun MainActivity.export_days(label: String, days: Map<LocalDate, List<Le
 		Toast.makeText(this, tr(this, "No exportable classes", "Нет пар для экспорта", "Aucun cours à exporter"), Toast.LENGTH_SHORT).show()
 		return
 	}
-	export_payload = export_calendar(days)
+	export_payload = export_calendar(days) { display_subject(this, it) }
 	try {
 		startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
 			addCategory(Intent.CATEGORY_OPENABLE)
