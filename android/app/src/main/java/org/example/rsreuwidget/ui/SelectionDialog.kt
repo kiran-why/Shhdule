@@ -28,11 +28,11 @@ internal fun MainActivity.choose_browse_option(label: String, options: List<Brow
 		addView(text(label, 15f), LinearLayout.LayoutParams(0, -2, 1f))
 		addView(command("×") { dialog.dismiss() }.apply {
 			textSize = 25f
-			contentDescription = tr(this@choose_browse_option, "Close", "Закрыть")
+			contentDescription = tr(this@choose_browse_option, "Close", "Закрыть", "Fermer")
 		}, LinearLayout.LayoutParams(dp(48), dp(48)))
 	}
 	val search = settings_input("").apply {
-		hint = tr(this@choose_browse_option, "Search", "Поиск")
+		hint = tr(this@choose_browse_option, "Search", "Поиск", "Rechercher")
 		setHintTextColor(muted)
 		textSize = 14f
 	}

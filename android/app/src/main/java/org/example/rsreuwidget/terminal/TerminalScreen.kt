@@ -1,5 +1,7 @@
 package org.example.rsreuwidget.terminal
 
+import org.example.rsreuwidget.settings.cats_enabled
+
 import android.content.Context
 import android.graphics.Color
 import android.graphics.Typeface
@@ -31,7 +33,7 @@ internal class TerminalScreen(context: Context, private val font: Typeface, priv
 	private val input = EditText(context)
 	private val lines = mutableListOf<String>()
 	private var panic_generation = 0
-	private val muted = 0xFFA0A0A0.toInt()
+	private var terminal_color = Color.WHITE
 
 	init {
 		orientation = VERTICAL
@@ -39,11 +41,11 @@ internal class TerminalScreen(context: Context, private val font: Typeface, priv
 		isFocusableInTouchMode = true
 		val top = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
 		top.addView(button("←", 24f) { on_exit() }.apply {
-			contentDescription = tr(context, "Back", "Назад")
+			contentDescription = tr(context, "Back", "Назад", "Retour")
 		}, LayoutParams(dp(48), dp(48)))
-		top.addView(label("Shhware / terminal", 15f), LayoutParams(0, -2, 1f))
+		top.addView(label("Shhware / Terminal", 15f), LayoutParams(0, -2, 1f))
 		addView(top, LayoutParams(-1, dp(48)))
-		addView(cat, LayoutParams(-1, dp(64)))
+		if (cats_enabled(context)) addView(cat, LayoutParams(-1, dp(64)))
 		add_rule()
 		history.addView(output, android.widget.FrameLayout.LayoutParams(-1, -2))
 		history.isFillViewport = true
@@ -64,9 +66,7 @@ internal class TerminalScreen(context: Context, private val font: Typeface, priv
 			typeface = font
 			textSize = 15f
 			setTextColor(Color.WHITE)
-			setHintTextColor(muted)
-			hint = "help"
-			contentDescription = tr(context, "Command", "Команда")
+			contentDescription = tr(context, "Command", "Команда", "Commande")
 			setBackgroundColor(Color.TRANSPARENT)
 			setPadding(dp(4), 0, dp(4), 0)
 			setOnEditorActionListener { _, action, event ->
@@ -81,7 +81,7 @@ internal class TerminalScreen(context: Context, private val font: Typeface, priv
 		}
 		prompt.addView(input, LayoutParams(0, dp(48), 1f))
 		prompt.addView(button("↵", 22f) { submit() }.apply {
-			contentDescription = tr(context, "Run command", "Выполнить команду")
+			contentDescription = tr(context, "Run command", "Выполнить команду", "Exécuter la commande")
 		}, LayoutParams(dp(48), dp(48)))
 		addView(prompt, LayoutParams(-1, dp(48)))
 		setOnApplyWindowInsetsListener { view, insets ->
@@ -93,7 +93,7 @@ internal class TerminalScreen(context: Context, private val font: Typeface, priv
 			view.setPadding(bars.left, bars.top, bars.right, bottom)
 			insets
 		}
-		append("shh-schedule / virtual shell\nType 'help' to list commands.\nNo system shell access.\n")
+		append("Shhdule / virtual shell\nType 'help' to list commands.\nNo system shell access.\n")
 		requestFocus()
 	}
 
@@ -153,10 +153,12 @@ internal class TerminalScreen(context: Context, private val font: Typeface, priv
 		}
 		append("$ $command")
 		when (name) {
-			"help" -> append("help      list commands\ncat       meow\nsleep     let the cat sleep\npanic     simulate a kernel panic\nfastfetch show device info\ncmatrix   digital rain (q to stop)\npropaganda GNU/Linux department\nclear     clear screen\nexit      return to schedule\n")
-			"cat" -> {
-				cat.performClick()
-				append("meow\n")
+			"help" -> append(help_text())
+			"voice" -> {
+				if (cats_enabled(context)) {
+					cat.performClick()
+					append("Your pet reacts.\n")
+				} else append("No active pet.\n")
 			}
 			"sleep" -> {
 				cat.terminal_sleep()
@@ -166,8 +168,35 @@ internal class TerminalScreen(context: Context, private val font: Typeface, priv
 			"cmatrix" -> start_matrix()
 			"propaganda", "propoganda" -> append(propaganda(context))
 			"panic" -> simulate_panic()
-			else -> append("command not found: $command\n")
+			"reset" -> { set_terminal_color(Color.WHITE); append("Default colors restored.\n") }
+			"uname", "uname -a" -> append("Linux ${System.getProperty("os.version").orEmpty()} ${Build.SUPPORTED_ABIS.firstOrNull().orEmpty()}\n")
+			"whoami" -> append("student\n")
+			"pwd" -> append("/home/student (virtual)\n")
+			"ls" -> append("schedule.txt  pet  README.md\n")
+			"fortune" -> append(fortune_text())
+			"sudo" -> append("student is not in the sudoers file. The cat is.\n")
+			"color" -> append("color white | green | cyan | amber | pink\n")
+			else -> if (name.startsWith("color ")) {
+				val color = when (name.substringAfter(' ').trim()) {
+					"white" -> Color.WHITE
+					"green" -> 0xFF81C784.toInt()
+					"cyan" -> 0xFF80DEEA.toInt()
+					"amber" -> 0xFFFFC107.toInt()
+					"pink" -> 0xFFF48FB1.toInt()
+					else -> null
+				}
+				if (color == null) append("Unknown color. Type color for options.\n") else set_terminal_color(color)
+			} else if (name.startsWith("echo ")) append(command.substringAfter(' ') + "\n")
+			else append("Command not found: $command\n")
 		}
+	}
+
+
+
+	private fun set_terminal_color(color: Int) {
+		terminal_color = color
+		output.setTextColor(terminal_color)
+		input.setTextColor(terminal_color)
 	}
 
 
@@ -177,12 +206,12 @@ internal class TerminalScreen(context: Context, private val font: Typeface, priv
 		hide_keyboard()
 		val panel = FrameLayout(context).apply { setBackgroundColor(Color.BLACK) }
 		val rain = MatrixRainView(context).apply {
-			contentDescription = tr(context, "Digital rain. Tap to stop.", "Цифровой дождь. Нажмите для выхода.")
+			contentDescription = tr(context, "Digital rain. Tap to stop.", "Цифровой дождь. Нажмите для выхода.", "Pluie numérique. Touchez pour arrêter.")
 			isFocusable = true
 			setOnClickListener { stop_matrix() }
 		}
 		panel.addView(rain, FrameLayout.LayoutParams(-1, -1))
-		panel.addView(button(tr(context, "[ q / stop ]", "[ q / выход ]"), 13f) { stop_matrix() }.apply {
+		panel.addView(button(tr(context, "[ q / stop ]", "[ q / выход ]", "[ q / arrêt ]"), 13f) { stop_matrix() }.apply {
 			setBackgroundColor(Color.BLACK)
 		}, FrameLayout.LayoutParams(-1, dp(36), Gravity.BOTTOM))
 		history.visibility = View.GONE

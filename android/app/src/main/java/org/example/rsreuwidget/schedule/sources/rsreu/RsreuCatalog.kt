@@ -1,5 +1,8 @@
 package org.example.rsreuwidget.schedule.sources.rsreu
 
+import org.example.rsreuwidget.schedule.links_json
+import org.example.rsreuwidget.schedule.read_links
+
 import android.content.Context
 import java.io.IOException
 import java.net.URLEncoder
@@ -96,7 +99,7 @@ internal fun parse_browse_week(document: Document, target: BrowseTarget, week: L
 
 
 
-private fun browse_cache(context: Context) = context.getSharedPreferences("browse_schedule", Context.MODE_PRIVATE)
+internal fun browse_cache(context: Context) = context.getSharedPreferences("browse_schedule", Context.MODE_PRIVATE)
 
 
 
@@ -109,7 +112,8 @@ internal fun read_browse_week(context: Context, target: BrowseTarget, date: Loca
 		val lessons = List(day.length()) { index ->
 			val item = day.getJSONObject(index)
 			Lesson(item.getString("time"), item.getString("title"), item.getString("type"),
-				item.getString("rooms"), item.getString("teachers"), groups = item.optString("groups"))
+				item.getString("rooms"), item.getString("teachers"), groups = item.optString("groups"),
+				teacher_links = read_links(item, "teacher_links"), room_links = read_links(item, "room_links"))
 		}
 		Snapshot(target.option.label, lessons, "SYNCED ${json.getString("updated")} MSK", json.optString("parity"))
 	} catch (_: Exception) {
@@ -119,7 +123,7 @@ internal fun read_browse_week(context: Context, target: BrowseTarget, date: Loca
 
 
 
-internal fun refresh_browse_week(context: Context, target: BrowseTarget, date: LocalDate) {
+internal fun refresh_browse_week(context: Context, target: BrowseTarget, date: LocalDate): ParsedWeek {
 	val week = monday(date)
 	val url = browse_url(target, week)
 	val parsed = parse_browse_week(browse_download(url), target, week)
@@ -128,7 +132,8 @@ internal fun refresh_browse_week(context: Context, target: BrowseTarget, date: L
 		val lessons = JSONArray()
 		for (lesson in day) {
 			lessons.put(JSONObject().put("time", lesson.time).put("title", lesson.title)
-				.put("type", lesson.type).put("rooms", lesson.rooms).put("teachers", lesson.teachers).put("groups", lesson.groups))
+				.put("type", lesson.type).put("rooms", lesson.rooms).put("teachers", lesson.teachers).put("groups", lesson.groups)
+				.put("teacher_links", links_json(lesson.teacher_links)).put("room_links", links_json(lesson.room_links)))
 		}
 		days.put(lessons)
 	}
@@ -143,4 +148,5 @@ internal fun refresh_browse_week(context: Context, target: BrowseTarget, date: L
 	}.sortedByDescending { it.second }
 	for ((key, _) in old.drop(39)) editor.remove(key)
 	editor.apply()
+	return parsed
 }

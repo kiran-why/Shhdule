@@ -13,11 +13,15 @@ import org.example.rsreuwidget.schedule.sources.rsreu.browse_url
 import org.example.rsreuwidget.schedule.sources.rsreu.load_browse_catalog
 import org.example.rsreuwidget.schedule.sources.rsreu.read_browse_week
 import org.example.rsreuwidget.schedule.sources.rsreu.refresh_browse_week
+import org.example.rsreuwidget.settings.settings
 import org.example.rsreuwidget.settings.tr
 import org.example.rsreuwidget.themes.ScheduleTheme
 
 internal fun MainActivity.switch_browse(mode: BrowseMode?) {
+	makeups_open = false
+	tasks_open = false
 	browse_mode = mode
+	finished_expanded = false
 	render_schedule()
 	if (mode != null) {
 		val state = browse_states.getValue(mode)
@@ -28,36 +32,47 @@ internal fun MainActivity.switch_browse(mode: BrowseMode?) {
 
 
 
+internal fun MainActivity.mode_label(): String = when {
+	tasks_open -> tr(this, "Tasks", "Задачи", "Tâches")
+	makeups_open -> tr(this, "Make-up classes", "Отработки", "Rattrapages")
+	browse_mode == BrowseMode.TEACHER -> tr(this, "Teachers", "Преподаватели", "Enseignants")
+	browse_mode == BrowseMode.ROOM -> tr(this, "Rooms", "Аудитории", "Salles")
+	else -> tr(this, "Groups", "Группы", "Groupes")
+}
+
+
+
 internal fun MainActivity.render_browse_controls() {
 	val mode = browse_mode
-	val tabs = row()
-	fun tab(label: String, active: Boolean, action: () -> Unit) = command(label, active, action).apply {
-		minHeight = dp(32)
-		setPadding(dp(2), dp(2), dp(2), dp(2))
-		textSize = 12f
-	}
-	cell(tabs, tab(tr(this, "groups", "группы"), mode == null) { switch_browse(null) })
-	cell(tabs, tab(tr(this, "teachers", "преподаватели"), mode == BrowseMode.TEACHER) { switch_browse(BrowseMode.TEACHER) })
-	cell(tabs, tab(tr(this, "rooms", "аудитории"), mode == BrowseMode.ROOM) { switch_browse(BrowseMode.ROOM) })
-	content.addView(tabs)
 	if (mode == null) return
 	val state = browse_states.getValue(mode)
 	val catalog = state.catalog
-	if (state.loading) content.addView(text(tr(this, "loading list…", "загрузка списка…"), 12f, muted))
+	if (catalog == null && state.target != null) content.addView(text(state.target!!.option.label, 14f))
+	if (mode == BrowseMode.TEACHER) {
+		val saved = favorites(this)
+		if (saved.isNotEmpty()) content.addView(browse_field(tr(this, "Favorite teachers ▾", "Избранные преподаватели ▾", "Enseignants favoris ▾")) {
+			choose_browse_option(tr(this, "Favorite teachers", "Избранные преподаватели", "Enseignants favoris"), saved) { open_browse_target(mode, it) }
+		})
+		state.target?.option?.let { option ->
+			val starred = saved.any { it.value == option.value }
+			content.addView(command(if (starred) tr(this, "★ Remove favorite", "★ Убрать из избранного", "★ Retirer des favoris") else tr(this, "☆ Add favorite", "☆ В избранное", "☆ Ajouter aux favoris")) { toggle_favorite(option) })
+		}
+	}
+	if (state.loading) content.addView(text(tr(this, "Loading list…", "Загрузка списка…", "Chargement de la liste…"), 12f, muted))
 	if (state.error.isNotBlank()) content.addView(text(state.error, 12f, muted))
 	if (catalog == null) {
-		if (!state.loading) content.addView(browse_field(tr(this, "[ load list ]", "[ загрузить список ]")) { load_catalog(mode, true) })
+		if (!state.loading) content.addView(browse_field(tr(this, "[ Load list ]", "[ Загрузить список ]", "[ Charger ]")) { load_catalog(mode, true) })
 		return
 	}
 	if (state.loading) return
 	for ((index, field) in catalog.filters.withIndex()) {
 		val label = when (field.label) {
-			"Факультет" -> tr(this, "Faculty", "Факультет")
-			"Кафедра" -> tr(this, "Department", "Кафедра")
-			"Корпус" -> tr(this, "Building", "Корпус")
+			"Факультет" -> tr(this, "Faculty", "Факультет", "Faculté")
+			"Кафедра" -> tr(this, "Department", "Кафедра", "Département")
+			"Корпус" -> tr(this, "Building", "Корпус", "Bâtiment")
 			else -> field.label
 		}
-		val all = BrowseOption("", tr(this, "All", "Все"))
+		val all = BrowseOption("", tr(this, "All", "Все", "Tous"))
 		val selected = field.options.firstOrNull { it.value == state.filters[field.name] }?.label ?: all.label
 		content.addView(settings_label(label))
 		content.addView(browse_field("$selected  ▾") {
@@ -72,10 +87,11 @@ internal fun MainActivity.render_browse_controls() {
 			}
 		})
 	}
+	if (mode == BrowseMode.ROOM) content.addView(browse_field(tr(this, "Find free rooms", "Найти свободные аудитории", "Trouver des salles libres")) { find_free_rooms(catalog, state.filters) })
 	val label = when (mode) {
-		BrowseMode.GROUP -> tr(this, "Choose group", "Выбрать группу")
-		BrowseMode.TEACHER -> tr(this, "Find teacher", "Найти преподавателя")
-		BrowseMode.ROOM -> tr(this, "Find room", "Найти аудиторию")
+		BrowseMode.GROUP -> tr(this, "Choose group", "Выбрать группу", "Choisir un groupe")
+		BrowseMode.TEACHER -> tr(this, "Find teacher", "Найти преподавателя", "Trouver un enseignant")
+		BrowseMode.ROOM -> tr(this, "Find room", "Найти аудиторию", "Trouver une salle")
 	}
 	content.addView(browse_field("${state.target?.option?.label ?: label}  ▾") {
 		choose_browse_option(label, catalog.targets) { option ->
@@ -98,13 +114,13 @@ internal fun MainActivity.browse_field(label: String, action: () -> Unit): TextV
 		setStroke(dp(1).coerceAtLeast(1), palette.browse_border)
 		if (palette == ScheduleTheme.RSREU) cornerRadius = dp(4).toFloat()
 	}
-	layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(5) }
+	layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) }
 }
 
 
 
 internal fun MainActivity.browse_visible(mode: BrowseMode): Boolean = !isFinishing && !isDestroyed &&
-	browse_mode == mode && !settings_open && terminal_screen == null
+	browse_mode == mode && !makeups_open && !settings_open && terminal_screen == null
 
 
 

@@ -1,5 +1,8 @@
 package org.example.rsreuwidget.ui
 
+import org.example.rsreuwidget.settings.background_enabled
+import org.example.rsreuwidget.pets.heart_score
+
 import android.view.Gravity
 import android.view.View
 import android.widget.ImageView
@@ -11,12 +14,14 @@ import org.example.rsreuwidget.settings.tr
 import org.example.rsreuwidget.terminal.open_terminal
 import org.example.rsreuwidget.themes.ScheduleTheme
 import org.example.rsreuwidget.themes.SoftpawBackground
+import org.example.rsreuwidget.themes.ShhwareBackground
 import org.example.rsreuwidget.themes.schedule_theme
 
 @Suppress("DEPRECATION")
 internal fun MainActivity.apply_palette() {
 	palette = schedule_theme(this)
-	if (palette == ScheduleTheme.SOFTPAW) scroll.background = SoftpawBackground(this)
+	if (palette == ScheduleTheme.SOFTPAW && background_enabled(this)) scroll.background = SoftpawBackground(this)
+	else if (palette == ScheduleTheme.SHHWARE && background_enabled(this)) scroll.background = ShhwareBackground(this)
 	else scroll.setBackgroundColor(palette.background)
 	window.statusBarColor = palette.background
 	window.navigationBarColor = palette.background
@@ -33,7 +38,7 @@ internal fun MainActivity.theme_footer() {
 			setImageResource(R.drawable.theme_paw_button)
 			setPadding(dp(14), dp(14), dp(14), dp(14))
 			scaleType = ImageView.ScaleType.FIT_CENTER
-			contentDescription = tr(this@theme_footer, "Paw", "Лапка")
+			contentDescription = tr(this@theme_footer, "Paw", "Лапка", "Patte")
 			isFocusable = true
 			setOnClickListener {
 				flash()
@@ -41,14 +46,19 @@ internal fun MainActivity.theme_footer() {
 			}
 		}
 		content.addView(paw, LinearLayout.LayoutParams(dp(100), dp(100)).apply { gravity = Gravity.CENTER_HORIZONTAL })
+		val score = text("", 12f, muted).apply { gravity = Gravity.CENTER }
+		fun update_score(count: Int) { score.text = tr(this, "Hearts caught this week: $count", "Поймано сердечек за неделю: $count", "Cœurs attrapés cette semaine : $count") }
+		update_score(heart_score(this))
+		heart_flight.on_catch = { update_score(it) }
+		content.addView(score)
 	} else if (palette == ScheduleTheme.SHHWARE) {
 		val terminal = command(">_") { open_terminal() }.apply {
 			textSize = 32f
-			contentDescription = tr(this@theme_footer, "Open terminal", "Открыть терминал")
+			contentDescription = tr(this@theme_footer, "Open terminal", "Открыть терминал", "Ouvrir le terminal")
 		}
-		content.addView(terminal, LinearLayout.LayoutParams(dp(100), dp(80)).apply { gravity = Gravity.CENTER_HORIZONTAL })
+		content.addView(terminal, LinearLayout.LayoutParams(dp(80), dp(56)).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(8) })
 	} else {
-		content.addView(command(tr(this, "Day overview", "Сводка дня"), true) {
+		content.addView(command(tr(this, "Day overview", "Сводка дня", "Résumé de la journée"), true) {
 			show_day_overview()
 		}, LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(8) })
 	}

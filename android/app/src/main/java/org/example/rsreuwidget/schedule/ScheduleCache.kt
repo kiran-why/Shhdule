@@ -1,10 +1,11 @@
 package org.example.rsreuwidget.schedule
 
+import org.example.rsreuwidget.workers.notify_schedule_change
+
 import android.content.Context
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 import org.example.rsreuwidget.settings.Settings
 import org.example.rsreuwidget.settings.interface_locale
 import org.example.rsreuwidget.settings.preferences
@@ -18,7 +19,7 @@ internal fun week_key(config: Settings, week: LocalDate): String = if (config.un
 
 internal fun snapshot(context: Context, date: LocalDate = today()): Snapshot {
 	val config = settings(context)
-	val title = "${config.group} / ${date.format(DateTimeFormatter.ofPattern("EEE, dd MMM", interface_locale(context))).uppercase(Locale.ROOT)}"
+	val title = "${config.group} / ${date.format(DateTimeFormatter.ofPattern("EEE, dd MMM", interface_locale(context))).replaceFirstChar { it.titlecase(interface_locale(context)) }}"
 	val prefs = preferences(context)
 	val key = week_key(config, monday(date))
 	val error = prefs.getString("$key:error", "").orEmpty()
@@ -29,7 +30,7 @@ internal fun snapshot(context: Context, date: LocalDate = today()): Snapshot {
 		val day = week.getJSONArray("days").getJSONArray(date.dayOfWeek.value - 1)
 		val lessons = List(day.length()) { index ->
 			val item = day.getJSONObject(index)
-			Lesson(item.getString("time"), item.getString("title"), item.getString("type"), item.getString("rooms"), item.getString("teachers"), item.optString("note"))
+			Lesson(item.getString("time"), item.getString("title"), item.getString("type"), item.getString("rooms"), item.getString("teachers"), item.optString("note"), teacher_links = read_links(item, "teacher_links"), room_links = read_links(item, "room_links"))
 		}
 		val sync = if (error.isBlank()) "SYNCED ${week.getString("updated")} MSK" else "$error / CACHE"
 		val status = if (config.university == "sheets") "base schedule / check source / $sync" else sync
@@ -69,12 +70,30 @@ internal fun store_week(context: Context, config: Settings, week: LocalDate, gro
 		val lessons = JSONArray()
 		for (lesson in day) {
 			lessons.put(JSONObject().put("time", lesson.time).put("title", lesson.title)
-				.put("type", lesson.type).put("rooms", lesson.rooms).put("teachers", lesson.teachers).put("note", lesson.note))
+				.put("type", lesson.type).put("rooms", lesson.rooms).put("teachers", lesson.teachers).put("note", lesson.note)
+				.put("teacher_links", links_json(lesson.teacher_links)).put("room_links", links_json(lesson.room_links)))
 		}
 		days.put(lessons)
 	}
 	if (settings(context) != config) return
 	val updated = "${today().format(DateTimeFormatter.ofPattern("dd.MM"))} ${moscow_time().format(DateTimeFormatter.ofPattern("HH:mm"))}"
-	val data = JSONObject().put("group_id", group_id).put("days", days).put("parity", parsed.parity).put("updated", updated)
+	val bells = JSONArray()
+	for (day in parsed.bell_times) bells.put(JSONArray(day))
+	val data = JSONObject().put("group_id", group_id).put("days", days).put("parity", parsed.parity).put("updated", updated).put("bell_times", bells)
+	val previous = prefs.getString(key, null)?.let { runCatching { JSONObject(it) }.getOrNull() }
+	val changed = previous != null && runCatching { semantic_week(previous) != semantic_week(data) }.getOrDefault(false)
 	prefs.edit().putString(key, data.toString()).remove("$key:error").apply()
+	if (changed) notify_schedule_change(context, week)
+}
+
+
+private fun semantic_week(data: JSONObject): List<List<List<String>>> {
+	val days = data.getJSONArray("days")
+	return List(days.length()) { day_index ->
+		val day = days.getJSONArray(day_index)
+		List(day.length()) { lesson_index ->
+			val lesson = day.getJSONObject(lesson_index)
+			listOf("time", "title", "type", "rooms", "teachers", "note").map { lesson.optString(it) }
+		}.sortedBy { it.joinToString("\u0000") }
+	}
 }

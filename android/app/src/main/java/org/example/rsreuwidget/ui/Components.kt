@@ -1,6 +1,15 @@
 package org.example.rsreuwidget.ui
 
+import org.example.rsreuwidget.settings.text_scale
+import org.example.rsreuwidget.settings.cats_enabled
+
+import android.app.Dialog
 import android.content.Intent
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
+import android.view.Window
+import android.view.WindowManager
+import android.widget.ListView
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
@@ -30,7 +39,7 @@ internal fun MainActivity.dp(value: Int): Int = (value * resources.displayMetric
 
 internal fun MainActivity.text(value: String, size: Float = 14f, color: Int = palette.primary): TextView = TextView(this).apply {
 	text = value
-	textSize = size
+	textSize = size * text_scale(this@text)
 	typeface = display_font
 	setTextColor(color)
 	setPadding(0, dp(4), 0, dp(4))
@@ -45,9 +54,15 @@ internal fun MainActivity.row(): LinearLayout = LinearLayout(this).apply {
 
 
 
-internal fun MainActivity.rule() {
+internal fun MainActivity.section_gap(height: Int = 12) {
+	content.addView(View(this), LinearLayout.LayoutParams(-1, dp(height)))
+}
+
+
+
+internal fun MainActivity.rule(top_margin: Int = 8) {
 	content.addView(View(this).apply { setBackgroundColor(border) }, LinearLayout.LayoutParams(-1, dp(1).coerceAtLeast(1)).apply {
-		setMargins(0, dp(8), 0, dp(8))
+		setMargins(0, dp(top_margin), 0, dp(8))
 	})
 }
 
@@ -76,6 +91,7 @@ internal fun MainActivity.cell(parent: LinearLayout, view: View, weight: Float =
 
 internal fun MainActivity.header() {
 	heart_flight.cancel()
+	heart_flight.on_catch = null
 	cat.set_active(false)
 	content.removeAllViews()
 	val top = FrameLayout(this)
@@ -88,39 +104,49 @@ internal fun MainActivity.header() {
 			try {
 				startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://shhware.org")))
 			} catch (_: android.content.ActivityNotFoundException) {
-				android.widget.Toast.makeText(this@header, tr(this@header, "No browser available", "Браузер недоступен"), android.widget.Toast.LENGTH_SHORT).show()
+				android.widget.Toast.makeText(this@header, tr(this@header, "No browser available", "Браузер недоступен", "Aucun navigateur disponible"), android.widget.Toast.LENGTH_SHORT).show()
 			}
 		}
 	}
 	if (palette.show_logo)
 		top.addView(logo, FrameLayout.LayoutParams(dp(48), dp(48), Gravity.END or Gravity.CENTER_VERTICAL))
-	val corner = command(if (settings_open) "←" else "⚙") {
-		if (settings_open) onBackPressed() else render_settings()
-	}.apply {
+	val corner = if (settings_open) command("←") { onBackPressed() }.apply {
 		textSize = 24f
-		contentDescription = if (settings_open) tr(this@header, "Back", "Назад") else tr(this@header, "Settings", "Настройки")
+		contentDescription = tr(this@header, "Back", "Назад", "Retour")
+	} else ImageView(this).apply {
+		setImageResource(R.drawable.navigation_menu)
+		setColorFilter(palette.primary)
+		setPadding(dp(12), dp(12), dp(12), dp(12))
+		scaleType = ImageView.ScaleType.FIT_CENTER
+		contentDescription = tr(this@header, "Menu", "Меню", "Menu")
+		isFocusable = true
+		setOnClickListener { open_navigation_menu() }
 	}
 	top.addView(corner, FrameLayout.LayoutParams(dp(48), dp(48), Gravity.START or Gravity.CENTER_VERTICAL))
-	if (palette.system_font) {
-		top.addView(text(tr(this, "Schedule", "Расписание"), 19f).apply {
+	if (!settings_open || palette.system_font) {
+		top.addView(text(if (settings_open) tr(this, "Schedule", "Расписание", "Emploi du temps") else mode_label(), 16f).apply {
 			gravity = Gravity.CENTER
-			setTypeface(display_font, Typeface.BOLD)
+			if (palette.system_font) setTypeface(display_font, Typeface.BOLD)
 		}, FrameLayout.LayoutParams(-1, -1).apply { marginStart = dp(48); marginEnd = dp(48) })
 	}
+	if (!settings_open) section_gap(8)
 	content.addView(top, LinearLayout.LayoutParams(-1, dp(48)))
-	if (!settings_open && palette.cat_height > 0) {
+	val show_cat = !settings_open && palette.cat_height > 0 && cats_enabled(this)
+	if (show_cat) {
+		section_gap(8)
 		cat.set_softpaw(palette == ScheduleTheme.SOFTPAW)
-		cat.contentDescription = tr(this, "Cat. Tap to meow", "Кот. Нажмите, чтобы мяукнул")
-		content.addView(cat, LinearLayout.LayoutParams(-1, dp(palette.cat_height)))
+		content.addView(cat, LinearLayout.LayoutParams(-1, dp(64)))
 		cat.set_active(foreground)
 	}
-	rule()
+	if (!settings_open && !show_cat) section_gap(4)
+	rule(if (show_cat) 0 else 8)
+	if (!settings_open) section_gap(8)
 }
 
 
 
 internal fun MainActivity.note_view(note: String): TextView {
-	val label = "${tr(this, "source note", "примечание")}: $note"
+	val label = "${tr(this, "Source note", "Примечание", "Note de la source")}: $note"
 	val spannable = SpannableString(label)
 
 	for (match in web_links(label)) {
@@ -188,7 +214,7 @@ internal fun MainActivity.choice_row(items: List<String>, selected: Int, on_sele
 internal fun MainActivity.settings_input(value: String): EditText = EditText(this).apply {
 	setSingleLine(true)
 	typeface = display_font
-	textSize = 15f
+	textSize = 15f * text_scale(this@settings_input)
 	gravity = Gravity.CENTER_VERTICAL
 	setTextColor(palette.primary)
 	setText(value)
@@ -200,7 +226,7 @@ internal fun MainActivity.settings_input(value: String): EditText = EditText(thi
 
 
 
-internal fun MainActivity.dropdown(items: List<String>, initial: Int, fonts: Boolean = false, on_select: (Int) -> Unit): TextView {
+internal fun MainActivity.dropdown(items: List<String>, initial: Int, fonts: Boolean = false, scroll_dialog: Boolean = false, on_select: (Int) -> Unit): TextView {
 	var selected = initial
 	val field = text("${items[selected]}  ▾", 15f).apply {
 		gravity = Gravity.CENTER_VERTICAL
@@ -210,12 +236,7 @@ internal fun MainActivity.dropdown(items: List<String>, initial: Int, fonts: Boo
 		isFocusable = true
 	}
 	field.setOnClickListener {
-		val popup = ListPopupWindow(this)
-		popup.anchorView = field
-		popup.width = field.width
-		popup.isModal = true
-		popup.setBackgroundDrawable(field_background())
-		popup.setAdapter(object : ArrayAdapter<String>(this, android.R.layout.simple_list_item_1, items) {
+		val adapter = object : ArrayAdapter<String>(this, android.R.layout.simple_list_item_1, items) {
 			override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
 				val active = position == selected
 				return text((if (active) "> " else "  ") + items[position], 15f,
@@ -227,14 +248,50 @@ internal fun MainActivity.dropdown(items: List<String>, initial: Int, fonts: Boo
 					if (fonts) typeface = this@dropdown.fonts.load(position)
 				}
 			}
-		})
-		popup.setOnItemClickListener { _, _, position, _ ->
+		}
+		fun select(position: Int) {
 			selected = position
 			field.text = "${items[selected]}  ▾"
-			popup.dismiss()
 			on_select(position)
 		}
-		popup.show()
+		if (scroll_dialog) {
+			val dialog = Dialog(this)
+			dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+			val list = ListView(this).apply {
+				this.adapter = adapter
+				divider = null
+				dividerHeight = 0
+				background = field_background()
+				overScrollMode = View.OVER_SCROLL_NEVER
+				setOnItemClickListener { _, _, position, _ ->
+					dialog.dismiss()
+					select(position)
+				}
+			}
+			dialog.setContentView(list)
+			dialog.setCanceledOnTouchOutside(true)
+			dialog.window?.apply {
+				setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+				addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+				setDimAmount(0.55f)
+			}
+			dialog.show()
+			dialog.window?.setLayout(minOf(dp(400), resources.displayMetrics.widthPixels - dp(32)),
+				minOf(dp(352), resources.displayMetrics.heightPixels / 2))
+			list.setSelection(selected)
+		} else {
+			val popup = ListPopupWindow(this)
+			popup.anchorView = field
+			popup.width = field.width
+			popup.isModal = true
+			popup.setBackgroundDrawable(field_background())
+			popup.setAdapter(adapter)
+			popup.setOnItemClickListener { _, _, position, _ ->
+				popup.dismiss()
+				select(position)
+			}
+			popup.show()
+		}
 	}
 	return field
 }

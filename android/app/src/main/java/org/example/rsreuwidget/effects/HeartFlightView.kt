@@ -1,5 +1,8 @@
 package org.example.rsreuwidget.effects
 
+
+import org.example.rsreuwidget.pets.record_heart
+
 import android.content.Context
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
@@ -26,6 +29,8 @@ internal class HeartFlightView(context: Context) : View(context) {
 	private val particles = ArrayList<Particle>()
 	private var pet: CatView? = null
 	private var jump_start: Long? = null
+	var on_catch: ((Int) -> Unit)? = null
+	val busy get() = particles.isNotEmpty() || jump_start != null
 
 	init {
 		isClickable = false
@@ -46,7 +51,7 @@ internal class HeartFlightView(context: Context) : View(context) {
 
 
 	fun launch(paw: View, cat: CatView) {
-		if (!cat.isAttachedToWindow || width == 0) return
+		if (width == 0) return
 		if (pet != null && pet !== cat) cancel()
 		getLocationInWindow(origin)
 		paw.getLocationInWindow(location)
@@ -54,12 +59,13 @@ internal class HeartFlightView(context: Context) : View(context) {
 		val y = location[1] - origin[1] + paw.height / 2f
 		val now = SystemClock.uptimeMillis()
 		val random = Random.Default
+		val cat_available = cat.isAttachedToWindow
 
 		// Drop the oldest particles under heavy tapping instead of blocking the button.
 		while (particles.size + 14 > 140) particles.removeAt(0)
 
 		for (index in 0 until 14) {
-			val aimed = index < 3
+			val aimed = index < 3 && cat_available
 			val side = if (index % 2 == 0) -1f else 1f
 			val dx = if (aimed) {
 				side * (18f + random.nextFloat() * 48f) * density
@@ -85,10 +91,7 @@ internal class HeartFlightView(context: Context) : View(context) {
 	override fun onDraw(canvas: Canvas) {
 		super.onDraw(canvas)
 		val cat = pet ?: return
-		if (!cat.isAttachedToWindow) {
-			cancel()
-			return
-		}
+		
 		val now = SystemClock.uptimeMillis()
 		val jump = jump_start
 
@@ -101,7 +104,7 @@ internal class HeartFlightView(context: Context) : View(context) {
 		}
 
 		getLocationInWindow(origin)
-		cat.getLocationInWindow(location)
+		if (cat.isAttachedToWindow) cat.getLocationInWindow(location)
 		val head = cat.heart_target()
 		val head_x = location[0] - origin[0] + head.x
 		val head_y = location[1] - origin[1] + head.y
@@ -139,6 +142,8 @@ internal class HeartFlightView(context: Context) : View(context) {
 
 			if (particle.aimed && jump_start != null && abs(x - head_x) < 16f * density && abs(y - head_y) < 18f * density) {
 				iterator.remove()
+				val score = record_heart(context)
+				on_catch?.invoke(score)
 				continue
 			}
 			val size = particle.size * (1f - 0.15f * fraction)

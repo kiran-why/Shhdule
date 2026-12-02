@@ -1,5 +1,7 @@
 package org.example.rsreuwidget.schedule.sources.rsreu
 
+import org.example.rsreuwidget.schedule.ScheduleLink
+
 import java.io.IOException
 import java.time.LocalDate
 import java.time.LocalTime
@@ -11,7 +13,8 @@ import org.json.JSONArray
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 
-private data class LessonPart(val title: String, val type: String, val room: String, val teacher: String, val subgroup: String, val groups: String)
+private data class LessonPart(val title: String, val type: String, val room: String, val teacher: String, val subgroup: String, val groups: String,
+	val teacher_links: List<ScheduleLink>, val room_links: List<ScheduleLink>)
 
 
 
@@ -46,6 +49,13 @@ private fun normalize(text: String): String = text.replace('\u00a0', ' ').replac
 
 
 
+private fun schedule_links(lesson: Element, field: String): List<ScheduleLink> = lesson.select("a[href*=\"$field=\"]").mapNotNull { link ->
+	val id = Regex("(?:[?&])$field=(\\d+)(?:&|$)").find(link.attr("href"))?.groupValues?.get(1) ?: return@mapNotNull null
+	ScheduleLink(id, normalize(link.text()))
+}.distinctBy { it.id }
+
+
+
 private fun parse_lesson(lesson: Element, browsing: Boolean): LessonPart {
 	val type = when (lesson.selectFirst(".schedule-lesson-type-badge")?.text()) {
 		"Лек." -> "LECTURE"
@@ -64,7 +74,7 @@ private fun parse_lesson(lesson: Element, browsing: Boolean): LessonPart {
 	val parts = subgroup_pattern.replace(raw_title, "").split(',').map { it.trim() }.filter { it.isNotBlank() }
 	val title = parts.distinct().joinToString(", ")
 	if (title.isBlank()) throw IOException("Missing subject name")
-	return LessonPart(title, type, listOf(room, distance).filter { it.isNotBlank() }.joinToString(" / "), teacher, subgroup, groups)
+	return LessonPart(title, type, listOf(room, distance).filter { it.isNotBlank() }.joinToString(" / "), teacher, subgroup, groups, schedule_links(lesson, "lecturer"), schedule_links(lesson, "classroom"))
 }
 
 
@@ -105,6 +115,7 @@ internal fun parse_week_table(document: Document, week: LocalDate, browsing: Boo
 			throw IOException("Unexpected timetable dates")
 	}
 	val days = List(7) { mutableListOf<Lesson>() }
+	val bells = mutableListOf<String>()
 
 	for (row in rows.drop(1)) {
 		val cells = row.children().filter { it.tagName() == "td" }
@@ -117,6 +128,7 @@ internal fun parse_week_table(document: Document, week: LocalDate, browsing: Boo
 		val end = LocalTime.parse(times[1])
 		if (!end.isAfter(start)) throw IOException("Invalid class interval")
 		val time = "${times[0]}–${times[1]}"
+		bells.add(time)
 
 		for (day in 0 until day_count) {
 			val cell = cells[day + 1]
@@ -125,7 +137,8 @@ internal fun parse_week_table(document: Document, week: LocalDate, browsing: Boo
 			if (lessons.isEmpty()) throw IOException("Invalid class cell")
 			val parsed = lessons.map { parse_lesson(it, browsing) }
 			for ((key, parts) in parsed.groupBy { it.title to it.type }) {
-				days[day].add(Lesson(time, key.first, key.second, combined_details(parts) { it.room }, combined_details(parts) { it.teacher }, groups = combined_details(parts) { it.groups }))
+				days[day].add(Lesson(time, key.first, key.second, combined_details(parts) { it.room }, combined_details(parts) { it.teacher }, groups = combined_details(parts) { it.groups },
+					teacher_links = parts.flatMap { it.teacher_links }.distinctBy { it.id }, room_links = parts.flatMap { it.room_links }.distinctBy { it.id }))
 			}
 		}
 	}
@@ -135,5 +148,5 @@ internal fun parse_week_table(document: Document, week: LocalDate, browsing: Boo
 		"знам." in week_label -> "DENOMINATOR"
 		else -> ""
 	}
-	return ParsedWeek(parity, days)
+	return ParsedWeek(parity, days, day_count, List(7) { if (it < day_count) bells.toList() else emptyList() })
 }

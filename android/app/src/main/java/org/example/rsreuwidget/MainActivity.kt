@@ -1,10 +1,19 @@
 package org.example.rsreuwidget
 
+import android.os.Handler
+import android.os.Looper
+import android.content.Intent
+import org.example.rsreuwidget.ui.finish_export
+import org.example.rsreuwidget.settings.launch_screen
+import org.example.rsreuwidget.settings.cats_enabled
+import org.example.rsreuwidget.ui.check_for_updates
+
 import android.app.Activity
 import android.content.SharedPreferences
 import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Bundle
+import android.view.MotionEvent
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -25,6 +34,8 @@ import org.example.rsreuwidget.terminal.close_terminal
 import org.example.rsreuwidget.themes.ScheduleTheme
 import org.example.rsreuwidget.themes.migrate_theme
 import org.example.rsreuwidget.themes.schedule_theme
+import org.example.rsreuwidget.ui.NavigationSwipe
+import org.example.rsreuwidget.ui.open_navigation_menu
 import org.example.rsreuwidget.ui.apply_palette
 import org.example.rsreuwidget.ui.dp
 import org.example.rsreuwidget.ui.load_selected_week
@@ -37,14 +48,31 @@ import org.example.rsreuwidget.workers.request_refresh
 import org.example.rsreuwidget.workers.schedule_periodic
 
 class MainActivity : Activity() {
+	private val navigation_swipe by lazy { NavigationSwipe(dp(64).toFloat(), dp(16).toFloat(), 1) }
 	internal lateinit var root: FrameLayout
 	internal lateinit var content: LinearLayout
 	internal lateinit var scroll: ScrollView
 	internal lateinit var cat: CatView
 	internal lateinit var heart_flight: HeartFlightView
 	internal var foreground = false
+	internal var finished_expanded = false
+	internal var export_payload: String? = null
+	private val clock = Handler(Looper.getMainLooper())
+	private val tick = object : Runnable {
+		override fun run() {
+			if (!foreground) return
+			if (hasWindowFocus() && !settings_open && !makeups_open && !tasks_open && terminal_screen == null && !heart_flight.busy) {
+				val y = scroll.scrollY
+				render_schedule()
+				scroll.post { if (!settings_open && terminal_screen == null) scroll.scrollTo(0, y) }
+			}
+			clock.postDelayed(this, 60000L)
+		}
+	}
 	internal var selected_date = today()
 	internal var settings_open = false
+	internal var makeups_open = false
+	internal var tasks_open = false
 	internal var browse_mode: BrowseMode? = null
 	internal val browse_states = BrowseMode.values().associateWith { BrowseState() }
 	internal val browse_executor = Executors.newSingleThreadExecutor()
@@ -63,7 +91,7 @@ class MainActivity : Activity() {
 	private val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
 		runOnUiThread {
 			if (terminal_screen == null) {
-				if (settings_open) update_settings_status() else if (browse_mode == null) render_schedule()
+				if (settings_open) update_settings_status() else if (browse_mode == null && !makeups_open && !tasks_open) render_schedule()
 			}
 		}
 	}
@@ -72,10 +100,15 @@ class MainActivity : Activity() {
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
+		export_payload = savedInstanceState?.getString("export_payload")
+		makeups_open = savedInstanceState?.getBoolean("makeups_open") == true
+		tasks_open = savedInstanceState?.getBoolean("tasks_open") == true || (savedInstanceState == null && intent.getBooleanExtra("open_tasks", false))
+		if (tasks_open) makeups_open = false
 		migrate_theme(this)
 		interface_font = fonts.load(fonts.saved())
 		palette = schedule_theme(this)
-		selected_date = savedInstanceState?.getString("selected_date")?.let { LocalDate.parse(it) } ?: today()
+		val widget_date = intent.getStringExtra("open_schedule_date")?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+		selected_date = savedInstanceState?.getString("selected_date")?.let { LocalDate.parse(it) } ?: widget_date ?: today()
 		content = LinearLayout(this).apply {
 			orientation = LinearLayout.VERTICAL
 			setPadding(dp(16), dp(2), dp(16), dp(24))
@@ -100,7 +133,14 @@ class MainActivity : Activity() {
 		setContentView(root)
 		apply_palette()
 		scroll.requestApplyInsets()
-		if (settings(this).group.isBlank()) render_settings() else render_schedule()
+		if (!tasks_open && (settings(this).group.isBlank() || (widget_date == null && launch_screen(this) == 3))) render_settings() else {
+			render_schedule()
+			if (widget_date == null && !makeups_open && !tasks_open && settings(this).university == "rsreu") when (launch_screen(this)) {
+				1 -> switch_browse(BrowseMode.TEACHER)
+				2 -> switch_browse(BrowseMode.ROOM)
+				else -> Unit
+			}
+		}
 		schedule_periodic(this)
 		if (settings(this).group.isNotBlank()) {
 			request_refresh(this)
@@ -112,6 +152,9 @@ class MainActivity : Activity() {
 
 	override fun onSaveInstanceState(outState: Bundle) {
 		outState.putString("selected_date", selected_date.toString())
+		outState.putBoolean("makeups_open", makeups_open)
+		outState.putBoolean("tasks_open", tasks_open)
+		outState.putString("export_payload", export_payload)
 		super.onSaveInstanceState(outState)
 	}
 
@@ -120,9 +163,12 @@ class MainActivity : Activity() {
 	override fun onStart() {
 		super.onStart()
 		foreground = true
+		check_for_updates(false)
+		clock.removeCallbacks(tick)
+		clock.postDelayed(tick, 60000L)
 		preferences(this).registerOnSharedPreferenceChangeListener(listener)
 		render_widgets(this)
-		if (terminal_screen != null) cat.set_active(true)
+		if (terminal_screen != null) cat.set_active(cats_enabled(this))
 		else if (settings_open) update_settings_status() else render_schedule()
 	}
 
@@ -130,6 +176,7 @@ class MainActivity : Activity() {
 
 	override fun onStop() {
 		foreground = false
+		clock.removeCallbacks(tick)
 		heart_flight.cancel()
 		cat.set_active(false)
 		preferences(this).unregisterOnSharedPreferenceChangeListener(listener)
@@ -148,13 +195,65 @@ class MainActivity : Activity() {
 
 
 	@Suppress("DEPRECATION")
+	override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+		super.onActivityResult(requestCode, resultCode, data)
+		finish_export(requestCode, resultCode, data)
+	}
+
+
+
+	override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+		super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+		if (requestCode in 200..202 && grantResults.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED)
+			org.example.rsreuwidget.workers.request_reminder_check(this)
+	}
+
+
+
+	override fun onNewIntent(intent: Intent) {
+		super.onNewIntent(intent)
+		setIntent(intent)
+		if (intent.getBooleanExtra("open_tasks", false)) {
+			if (terminal_screen != null) close_terminal()
+			settings_open = false
+			makeups_open = false
+			browse_mode = null
+			tasks_open = true
+			render_schedule()
+			scroll.post { scroll.scrollTo(0, 0) }
+		} else {
+			val date = intent.getStringExtra("open_schedule_date")?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: return
+			if (terminal_screen != null) close_terminal()
+			settings_open = false
+			selected_date = date
+			switch_browse(null)
+			scroll.post { scroll.scrollTo(0, 0) }
+		}
+	}
+
+
+
+	override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+		if (navigation_swipe.matches(event) && hasWindowFocus()) {
+			val cancel = MotionEvent.obtain(event)
+			cancel.action = MotionEvent.ACTION_CANCEL
+			try { super.dispatchTouchEvent(cancel) } finally { cancel.recycle() }
+			open_navigation_menu()
+			return true
+		}
+		return super.dispatchTouchEvent(event)
+	}
+
+
+
+	@Suppress("DEPRECATION")
 	override fun onBackPressed() {
 		if (terminal_screen != null) {
 			if (terminal_screen?.stop_matrix() != true) close_terminal()
 		} else if (settings_open) {
 			settings_open = false
 			render_schedule()
-		} else if (browse_mode != null) {
+		} else if (makeups_open || tasks_open || browse_mode != null) {
 			switch_browse(null)
 		} else super.onBackPressed()
 	}

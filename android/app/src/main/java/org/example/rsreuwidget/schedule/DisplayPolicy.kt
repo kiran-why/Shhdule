@@ -11,7 +11,7 @@ internal fun class_count(count: Int, language: String): String {
 			count % 10 in 2..4 -> "пары"
 			else -> "пар"
 		}
-	} else if (count == 1) "class" else "classes"
+	} else if (language == "fr") "cours" else if (count == 1) "class" else "classes"
 	return "$count $noun"
 }
 

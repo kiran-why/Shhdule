@@ -1,5 +1,7 @@
 package org.example.rsreuwidget.terminal
 
+import org.example.rsreuwidget.settings.cats_enabled
+
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
@@ -20,7 +22,7 @@ internal fun MainActivity.open_terminal() {
 	terminal_screen = screen
 	root.addView(screen, FrameLayout.LayoutParams(-1, -1))
 	screen.requestApplyInsets()
-	cat.set_active(foreground)
+	cat.set_active(foreground && cats_enabled(this))
 }
 
 

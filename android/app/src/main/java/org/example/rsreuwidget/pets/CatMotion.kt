@@ -19,6 +19,20 @@ internal class CatMotion(private val random: Random = Random.Default) {
 	private var duration = 4500L
 	private var destination = 0f
 	private var positioned = false
+	var reaction_age: Long? = null
+		private set
+	private var reaction_duration = 0L
+
+	fun react_for(length: Long) {
+		stop_meow()
+		reaction_age = 0L
+		reaction_duration = length.coerceAtLeast(1L)
+		set_state(State.IDLE, 0L)
+	}
+
+
+
+	fun cancel_reaction() { reaction_age = null }
 
 	fun start_meow(): Boolean {
 		if (meow_age != null) return false
@@ -94,6 +108,16 @@ internal class CatMotion(private val random: Random = Random.Default) {
 		}
 
 		position = position.coerceIn(left, right)
+		val reaction = reaction_age
+		if (reaction != null) {
+			val age = reaction + elapsed
+			if (age < reaction_duration) reaction_age = age
+			else {
+				reaction_age = null
+				start_walk(left, right)
+			}
+			return
+		}
 		val speaking = meow_age
 		if (speaking != null) {
 			val age = speaking + elapsed

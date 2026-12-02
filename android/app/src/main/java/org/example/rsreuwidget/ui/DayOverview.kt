@@ -35,36 +35,36 @@ internal fun MainActivity.show_day_overview() {
 		setPadding(dp(16), dp(4), dp(16), dp(16))
 	}
 	val heading = row()
-	heading.addView(text(tr(this, "Day overview", "Сводка дня"), 18f), LinearLayout.LayoutParams(0, -2, 1f))
+	heading.addView(text(tr(this, "Day overview", "Сводка дня", "Résumé de la journée"), 18f), LinearLayout.LayoutParams(0, -2, 1f))
 	heading.addView(command("×") { dialog.dismiss() }, LinearLayout.LayoutParams(dp(48), dp(48)))
 	panel.addView(heading)
 	panel.addView(text(selected_date.toString(), 13f, muted))
 	val lessons = data.lessons
 	if (lessons == null) {
-		panel.addView(text(tr(this, "No schedule loaded.", "Расписание не загружено.")))
+		panel.addView(text(tr(this, "No schedule loaded.", "Расписание не загружено.", "Emploi du temps non chargé.")))
 	} else if (lessons.isEmpty()) {
-		panel.addView(text(tr(this, "No classes.", "Нет пар.")))
+		panel.addView(text(tr(this, "No classes.", "Нет пар.", "Aucun cours.")))
 	} else {
 		val timed = lessons.mapNotNull { lesson -> lesson_interval(lesson)?.let { lesson to it } }
 		panel.addView(text(class_count(lessons.map { it.time }.distinct().size, interface_language(this)), 18f))
 		val start = timed.minOfOrNull { it.second.first }
 		val end = timed.maxOfOrNull { it.second.second }
-		if (start != null) panel.addView(text(tr(this, "First class: ", "Начало занятий: ") + start))
-		if (end != null) panel.addView(text(tr(this, "End of classes: ", "Конец занятий: ") + end))
+		if (start != null) panel.addView(text(tr(this, "First class: ", "Начало занятий: ", "Début des cours : ") + start))
+		if (end != null) panel.addView(text(tr(this, "End of classes: ", "Конец занятий: ", "Fin des cours : ") + end))
 		val now = moscow_time()
 		val slots = when {
 			selected_date < today() -> WidgetSlots(emptyList(), emptyList())
 			selected_date == today() -> widget_slots(lessons, now)
 			else -> WidgetSlots(emptyList(), timed.filter { it.second.first == start }.map { it.first })
 		}
-		if (slots.current.isNotEmpty()) panel.addView(text(tr(this, "Now: ", "Сейчас: ") + slots.current.joinToString(" / ") { it.title }))
+		if (slots.current.isNotEmpty()) panel.addView(text(tr(this, "Now: ", "Сейчас: ", "En cours : ") + slots.current.joinToString(" / ") { it.title }))
 		if (slots.next.isNotEmpty()) {
-			panel.addView(text(tr(this, "Next: ", "Следующая пара: ") + slots.next.first().time))
+			panel.addView(text(tr(this, "Next: ", "Следующая пара: ", "Prochain cours : ") + slots.next.first().time))
 			panel.addView(text(slots.next.joinToString(" / ") { it.title }))
 		} else if (timed.isNotEmpty() && selected_date <= today()) {
-			panel.addView(text(tr(this, "No more scheduled classes.", "Больше занятий по расписанию нет."), 13f, muted))
+			panel.addView(text(tr(this, "No more scheduled classes.", "Больше занятий по расписанию нет.", "Plus de cours prévus."), 13f, muted))
 		}
-		if (timed.size != lessons.size) panel.addView(text(tr(this, "Some class times are unavailable.", "Время некоторых занятий неизвестно."), 12f, muted))
+		if (timed.size != lessons.size) panel.addView(text(tr(this, "Some class times are unavailable.", "Время некоторых занятий неизвестно.", "Certains horaires sont indisponibles."), 12f, muted))
 	}
 	dialog.setContentView(ScrollView(this).apply { addView(panel) })
 	dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))

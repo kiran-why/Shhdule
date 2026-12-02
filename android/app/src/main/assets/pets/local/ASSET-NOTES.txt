@@ -1,0 +1,4 @@
+Local test assets only.
+Familiars: see familiars-LICENSE.txt; do not redistribute standalone assets.
+Demon Girls: no license supplied; confirm source and permission before publication.
+Penguin: source PSD provided by user; confirm provenance (Legends-Games pack is listed as CC0).

@@ -191,6 +191,7 @@ internal fun parse_sheet(bytes: ByteArray, group: String, week: LocalDate): Pars
 	val denominator = (legend + 1..max_row).any { value("D", it) == date_label }
 	if (numerator == denominator) throw IOException("Week not listed in workbook")
 	val days = List(7) { mutableListOf<Lesson>() }
+	val bells = List(7) { mutableListOf<String>() }
 	var day = -1
 	var time = ""
 	var slot_row = -1
@@ -206,6 +207,7 @@ internal fun parse_sheet(bytes: ByteArray, group: String, week: LocalDate): Pars
 			val end = LocalTime.of(match.groupValues[3].toInt(), match.groupValues[4].toInt())
 			if (!end.isAfter(start)) throw IOException("Invalid class interval")
 			time = "$start–$end"
+			bells[day].add(time)
 			slot_row = row
 		}
 		val title = value("D", row)
@@ -224,5 +226,5 @@ internal fun parse_sheet(bytes: ByteArray, group: String, week: LocalDate): Pars
 		if (title.isBlank() && note.isBlank()) continue
 		days[day].add(Lesson(time, title, class_type(value("G", row)), value("F", row), value("E", row), note))
 	}
-	return ParsedWeek(if (numerator) "NUMERATOR" else "DENOMINATOR", days)
+	return ParsedWeek(if (numerator) "NUMERATOR" else "DENOMINATOR", days, bell_times = bells)
 }

@@ -23,3 +23,17 @@ internal fun widget_slots(lessons: List<Lesson>, now: LocalTime): WidgetSlots {
 	val next = timed.filter { it.second.first == next_start }.map { it.first }
 	return WidgetSlots(current, next)
 }
+
+
+
+internal data class WidgetProgress(val percent: Int, val end: LocalTime)
+
+
+
+internal fun widget_progress(lessons: List<Lesson>, now: LocalTime): WidgetProgress? {
+	val interval = lessons.mapNotNull(::lesson_interval)
+		.filter { now >= it.first && now < it.second }.minByOrNull { it.second } ?: return null
+	val duration = interval.second.toSecondOfDay() - interval.first.toSecondOfDay()
+	val elapsed = now.toSecondOfDay() - interval.first.toSecondOfDay()
+	return WidgetProgress(elapsed * 100 / duration, interval.second)
+}
