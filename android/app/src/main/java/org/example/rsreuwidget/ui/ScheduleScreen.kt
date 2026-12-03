@@ -1,5 +1,7 @@
 package org.example.rsreuwidget.ui
 
+import org.example.rsreuwidget.schedule.visible_classes
+
 import org.example.rsreuwidget.themes.lesson_color
 
 import org.example.rsreuwidget.schedule.class_break
@@ -24,7 +26,7 @@ import android.text.style.ForegroundColorSpan
 import android.view.Gravity
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
-import java.util.Locale
+import org.example.rsreuwidget.schedule.numbered_lesson_time
 import org.example.rsreuwidget.MainActivity
 import org.example.rsreuwidget.schedule.Snapshot
 import org.example.rsreuwidget.schedule.class_count
@@ -82,7 +84,7 @@ internal fun MainActivity.render_schedule() {
 	settings_status = null
 	if (settings(this).university != "rsreu") {
 		browse_mode = null
-		campus.page = null
+		if (campus.page != org.example.rsreuwidget.campus.CampusPage.GAMES) campus.page = null
 	}
 	if (campus.page?.let { !org.example.rsreuwidget.campus.campus_page_enabled(this, it) } == true) campus.page = null
 	header()
@@ -103,7 +105,7 @@ internal fun MainActivity.render_schedule() {
 	val target = mode?.let { browse_states.getValue(it).target }
 	val data = when {
 		mode == null -> display_snapshot(this, selected_date)
-		target != null -> read_browse_week(this, target, selected_date)
+		target != null -> read_browse_week(this, target, selected_date).visible_classes(this)
 		else -> Snapshot("", null, "")
 	}
 	val week = monday(selected_date)
@@ -116,14 +118,14 @@ internal fun MainActivity.render_schedule() {
 		section_gap(8)
 	}
 	val week_row = row()
-	cell(week_row, command("[ < ]") { change_date(selected_date.minusWeeks(1)) }, 0.8f)
+	cell(week_row, command("◂") { change_date(selected_date.minusWeeks(1)) }.apply { textSize = 20f }, 0.8f)
 	val current_week = week == monday(today())
 	val week_label = "${week.format(format)} - ${week.plusDays(6).format(format)}"
 	val week_caption = if (current_week) "$week_label\n(${tr(this, "Current week", "Текущая неделя", "Semaine actuelle")})" else week_label
 	cell(week_row, text(week_caption, 12f, if (current_week) palette.primary else muted).apply {
 		gravity = Gravity.CENTER
 	}, 2.4f)
-	cell(week_row, command("[ > ]") { change_date(selected_date.plusWeeks(1)) }, 0.8f)
+	cell(week_row, command("▸") { change_date(selected_date.plusWeeks(1)) }.apply { textSize = 20f }, 0.8f)
 	content.addView(week_row)
 	section_gap(8)
 	val days = row()
@@ -204,7 +206,7 @@ internal fun MainActivity.render_schedule() {
 				else tr(this, "Finished classes ($count) ▾", "Прошедшие пары ($count) ▾", "Cours terminés ($count) ▾"), plain = true) {
 				finished_expanded = !finished_expanded
 				render_schedule()
-			})
+			}.apply { gravity = android.view.Gravity.START or android.view.Gravity.CENTER_VERTICAL })
 		}
 		for ((index, lesson) in lessons.withIndex()) {
 			val info = progress[index]
@@ -228,9 +230,9 @@ internal fun MainActivity.render_schedule() {
 					content.addView(text(label, 12f, muted))
 				}
 			}
-			val marker = if (current) ">" else if (finished) "x" else " "
-			val number = lessons.take(index + 1).map { it.time }.distinct().size
-			content.addView(text("$marker ${String.format(Locale.ROOT, "%02d", number)} / ${lesson.time}", 12f, muted).apply {
+			val marker = if (current) "▸" else if (finished) "x" else " "
+			val time = numbered_lesson_time(lesson, data.bell_times, settings(this).university)
+			content.addView(text("$marker $time", 12f, muted).apply {
 				if (current) text = SpannableString(text).apply {
 					setSpan(ForegroundColorSpan(palette.primary), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
 				}
@@ -288,12 +290,12 @@ internal fun MainActivity.render_schedule() {
 	}
 	section_gap(8)
 	val actions = row()
-	cell(actions, command(tr(this, "[ Refresh ]", "[ Обновить ]", "[ Actualiser ]")) {
+	cell(actions, command(tr(this, "Refresh", "Обновить", "Actualiser")) {
 		if (mode == null) request_refresh(this, monday(selected_date))
 		else if (target == null) load_catalog(mode, true) else load_browse_week(true)
 	})
-	cell(actions, command(tr(this, "[ Today ]", "[ Сегодня ]", "[ Aujourd’hui ]")) { change_date(today()) })
-	cell(actions, command(tr(this, "[ Source ]", "[ Источник ]", "[ Source ]")) {
+	cell(actions, command(tr(this, "Today", "Сегодня", "Aujourd’hui")) { change_date(today()) })
+	cell(actions, command(tr(this, "Source", "Источник", "Source")) {
 		try {
 			startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(when {
 				target != null -> browse_url(target, selected_date)

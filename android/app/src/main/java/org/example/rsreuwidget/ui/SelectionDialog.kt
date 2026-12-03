@@ -21,18 +21,20 @@ import org.example.rsreuwidget.R
 import org.example.rsreuwidget.schedule.sources.rsreu.BrowseOption
 import org.example.rsreuwidget.settings.tr
 
-internal fun MainActivity.choose_browse_option(label: String, options: List<BrowseOption>, on_select: (BrowseOption) -> Unit) {
+internal fun MainActivity.choose_browse_option(label: String, options: List<BrowseOption>, on_select: (BrowseOption) -> Unit) =
+	choose_search_option(label, options, BrowseOption::label, on_select)
+
+
+
+internal fun <T> MainActivity.choose_search_option(label: String, options: List<T>, name: (T) -> String, on_select: (T) -> Unit) {
 	val dialog = Dialog(this)
 	dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
 	val heading = row().apply {
 		addView(text(label, 15f), LinearLayout.LayoutParams(0, -2, 1f))
-		addView(command("×", plain = true) { dialog.dismiss() }.apply {
-			textSize = 25f
-			contentDescription = tr(this@choose_browse_option, "Close", "Закрыть", "Fermer")
-		}, LinearLayout.LayoutParams(dp(44), dp(44)))
+		addView(close_icon { dialog.dismiss() }, LinearLayout.LayoutParams(dp(44), dp(44)))
 	}
 	val search = settings_input("").apply {
-		hint = tr(this@choose_browse_option, "Search", "Поиск", "Rechercher")
+		hint = tr(this@choose_search_option, "Search", "Поиск", "Rechercher")
 		setHintTextColor(muted)
 		textSize = 14f
 	}
@@ -61,9 +63,9 @@ internal fun MainActivity.choose_browse_option(label: String, options: List<Brow
 		addView(list, LinearLayout.LayoutParams(-1, list_height).apply { topMargin = dp(6) })
 	}
 	val visible = options.toMutableList()
-	val adapter = object : ArrayAdapter<BrowseOption>(this, android.R.layout.simple_list_item_1, visible) {
+	val adapter = object : ArrayAdapter<T>(this, android.R.layout.simple_list_item_1, visible) {
 		override fun getView(position: Int, convertView: View?, parent: ViewGroup): View =
-			text(getItem(position)?.label.orEmpty(), 14f).apply {
+			text(name(visible[position]), 14f).apply {
 				minHeight = dp(44)
 				gravity = Gravity.CENTER_VERTICAL
 				setPadding(dp(8), dp(4), dp(8), dp(4))
@@ -71,16 +73,16 @@ internal fun MainActivity.choose_browse_option(label: String, options: List<Brow
 	}
 	list.adapter = adapter
 	list.setOnItemClickListener { _, _, position, _ ->
-		val choice = adapter.getItem(position) ?: return@setOnItemClickListener
+		val choice = visible[position]
 		dialog.dismiss()
 		on_select(choice)
 	}
 	search.addTextChangedListener(object : TextWatcher {
 		override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
 		override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
-			val query = s.toString().trim()
+			val words = s.toString().trim().split(Regex("\\s+"))
 			visible.clear()
-			visible.addAll(options.filter { option -> query.split(Regex("\\s+")).all { option.label.contains(it, ignoreCase = true) } })
+			visible.addAll(options.filter { option -> words.all { name(option).contains(it, ignoreCase = true) } })
 			adapter.notifyDataSetChanged()
 		}
 		override fun afterTextChanged(s: Editable?) {}

@@ -1,4 +1,7 @@
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/widget_root" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:background="@drawable/widget_background_rsreu" android:padding="8dp">
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent">
+    <ImageView android:id="@+id/widget_scene" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="centerCrop" android:visibility="gone" android:importantForAccessibility="no" />
+    <FrameLayout android:id="@+id/widget_animation_host" android:layout_width="match_parent" android:layout_height="match_parent" android:visibility="gone" android:importantForAccessibility="no" />
+<LinearLayout android:id="@+id/widget_root" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:background="@drawable/widget_background_rsreu" android:padding="8dp">
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
         <FrameLayout android:id="@+id/widget_title_frame" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1">
             <TextView android:id="@+id/widget_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:fontFamily="sans-serif" android:textSize="11sp" android:textColor="#246DA8" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" />
@@ -12,25 +15,45 @@
             <ImageView android:id="@+id/widget_tasks_badge" android:layout_width="5dp" android:layout_height="5dp" android:layout_gravity="top|end" android:layout_marginTop="4dp" android:layout_marginEnd="5dp" android:src="@drawable/widget_task_badge" android:visibility="gone" android:importantForAccessibility="no" />
         </FrameLayout>
     </LinearLayout>
-    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="vertical" android:gravity="top" android:padding="5dp" android:layout_marginTop="3dp" android:background="@drawable/widget_card_rsreu">
-        <FrameLayout android:id="@+id/widget_current_label_frame" android:layout_width="match_parent" android:layout_height="wrap_content">
-            <TextView android:id="@+id/widget_current_label" android:layout_width="match_parent" android:layout_height="wrap_content" android:fontFamily="sans-serif" android:textSize="10sp" android:textColor="#246DA8" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" />
-            <ImageView android:id="@+id/widget_current_label_image" android:layout_width="match_parent" android:layout_height="wrap_content" android:scaleType="matrix" android:visibility="gone" android:importantForAccessibility="yes" />
+    <FrameLayout android:id="@+id/widget_current_card" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="3dp">
+        <LinearLayout android:id="@+id/widget_current_content" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:gravity="top" android:padding="5dp">
+            <FrameLayout android:id="@+id/widget_current_label_frame" android:layout_width="match_parent" android:layout_height="wrap_content">
+                <TextView android:id="@+id/widget_current_label" android:layout_width="match_parent" android:layout_height="wrap_content" android:fontFamily="sans-serif" android:textSize="10sp" android:textColor="#246DA8" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" />
+                <ImageView android:id="@+id/widget_current_label_image" android:layout_width="match_parent" android:layout_height="wrap_content" android:scaleType="matrix" android:visibility="gone" android:importantForAccessibility="yes" />
+            </FrameLayout>
+            <FrameLayout android:id="@+id/widget_current_frame" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+                <TextView android:id="@+id/widget_current" android:layout_width="match_parent" android:layout_height="wrap_content" android:fontFamily="sans-serif" android:textSize="12sp" android:textColor="#243746" android:maxLines="4" android:ellipsize="end" android:includeFontPadding="false" />
+                <ImageView android:id="@+id/widget_current_image" android:layout_width="match_parent" android:layout_height="wrap_content" android:scaleType="fitStart" android:visibility="gone" android:importantForAccessibility="yes" />
+            </FrameLayout>
+            <ProgressBar android:id="@+id/widget_current_progress" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="5dp" android:layout_marginTop="3dp" android:indeterminate="false" android:max="100" android:progressTint="#246DA8" android:progressBackgroundTint="#C9DCE9" />
+        </LinearLayout>
+        <TextView android:id="@+id/widget_current_accent" android:layout_width="3dp" android:layout_height="match_parent" android:layout_gravity="start" android:layout_marginStart="5dp" android:layout_marginTop="5dp" android:layout_marginBottom="5dp" android:visibility="gone" android:importantForAccessibility="no" />
+        <FrameLayout android:id="@+id/widget_current_outline" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:visibility="gone">
+            <TextView android:id="@+id/widget_current_border_top" android:layout_width="match_parent" android:layout_height="1dp" android:layout_gravity="top" android:importantForAccessibility="no" />
+            <TextView android:id="@+id/widget_current_border_bottom" android:layout_width="match_parent" android:layout_height="1dp" android:layout_gravity="bottom" android:importantForAccessibility="no" />
+            <TextView android:id="@+id/widget_current_border_start" android:layout_width="1dp" android:layout_height="match_parent" android:layout_gravity="start" android:importantForAccessibility="no" />
+            <TextView android:id="@+id/widget_current_border_end" android:layout_width="1dp" android:layout_height="match_parent" android:layout_gravity="end" android:importantForAccessibility="no" />
         </FrameLayout>
-        <FrameLayout android:id="@+id/widget_current_frame" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
-            <TextView android:id="@+id/widget_current" android:layout_width="match_parent" android:layout_height="wrap_content" android:fontFamily="sans-serif" android:textSize="12sp" android:textColor="#243746" android:maxLines="4" android:ellipsize="end" android:includeFontPadding="false" />
-            <ImageView android:id="@+id/widget_current_image" android:layout_width="match_parent" android:layout_height="wrap_content" android:scaleType="fitStart" android:visibility="gone" android:importantForAccessibility="yes" />
+    </FrameLayout>
+    <FrameLayout android:id="@+id/widget_next_card" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="3dp">
+        <LinearLayout android:id="@+id/widget_next_content" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:gravity="top" android:padding="5dp">
+            <FrameLayout android:id="@+id/widget_next_label_frame" android:layout_width="match_parent" android:layout_height="wrap_content">
+                <TextView android:id="@+id/widget_next_label" android:layout_width="match_parent" android:layout_height="wrap_content" android:fontFamily="sans-serif" android:textSize="10sp" android:textColor="#576F7E" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" />
+                <ImageView android:id="@+id/widget_next_label_image" android:layout_width="match_parent" android:layout_height="wrap_content" android:scaleType="matrix" android:visibility="gone" android:importantForAccessibility="yes" />
+            </FrameLayout>
+            <FrameLayout android:id="@+id/widget_next_frame" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+                <TextView android:id="@+id/widget_next" android:layout_width="match_parent" android:layout_height="wrap_content" android:fontFamily="sans-serif" android:textSize="12sp" android:textColor="#243746" android:maxLines="4" android:ellipsize="end" android:includeFontPadding="false" />
+                <ImageView android:id="@+id/widget_next_image" android:layout_width="match_parent" android:layout_height="wrap_content" android:scaleType="fitStart" android:visibility="gone" android:importantForAccessibility="yes" />
+            </FrameLayout>
+        </LinearLayout>
+        <TextView android:id="@+id/widget_next_accent" android:layout_width="3dp" android:layout_height="match_parent" android:layout_gravity="start" android:layout_marginStart="5dp" android:layout_marginTop="5dp" android:layout_marginBottom="5dp" android:visibility="gone" android:importantForAccessibility="no" />
+        <FrameLayout android:id="@+id/widget_next_outline" android:layout_width="match_parent" android:layout_height="match_parent" android:importantForAccessibility="no" android:visibility="gone">
+            <TextView android:id="@+id/widget_next_border_top" android:layout_width="match_parent" android:layout_height="1dp" android:layout_gravity="top" android:importantForAccessibility="no" />
+            <TextView android:id="@+id/widget_next_border_bottom" android:layout_width="match_parent" android:layout_height="1dp" android:layout_gravity="bottom" android:importantForAccessibility="no" />
+            <TextView android:id="@+id/widget_next_border_start" android:layout_width="1dp" android:layout_height="match_parent" android:layout_gravity="start" android:importantForAccessibility="no" />
+            <TextView android:id="@+id/widget_next_border_end" android:layout_width="1dp" android:layout_height="match_parent" android:layout_gravity="end" android:importantForAccessibility="no" />
         </FrameLayout>
-        <ProgressBar android:id="@+id/widget_current_progress" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="5dp" android:layout_marginTop="3dp" android:indeterminate="false" android:max="100" android:progressTint="#246DA8" android:progressBackgroundTint="#C9DCE9" />
-    </LinearLayout>
-    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="vertical" android:gravity="top" android:padding="5dp" android:layout_marginTop="3dp" android:background="@drawable/widget_card_next_rsreu">
-        <FrameLayout android:id="@+id/widget_next_label_frame" android:layout_width="match_parent" android:layout_height="wrap_content">
-            <TextView android:id="@+id/widget_next_label" android:layout_width="match_parent" android:layout_height="wrap_content" android:fontFamily="sans-serif" android:textSize="10sp" android:textColor="#576F7E" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" />
-            <ImageView android:id="@+id/widget_next_label_image" android:layout_width="match_parent" android:layout_height="wrap_content" android:scaleType="matrix" android:visibility="gone" android:importantForAccessibility="yes" />
-        </FrameLayout>
-        <FrameLayout android:id="@+id/widget_next_frame" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
-            <TextView android:id="@+id/widget_next" android:layout_width="match_parent" android:layout_height="wrap_content" android:fontFamily="sans-serif" android:textSize="12sp" android:textColor="#243746" android:maxLines="4" android:ellipsize="end" android:includeFontPadding="false" />
-            <ImageView android:id="@+id/widget_next_image" android:layout_width="match_parent" android:layout_height="wrap_content" android:scaleType="fitStart" android:visibility="gone" android:importantForAccessibility="yes" />
-        </FrameLayout>
-    </LinearLayout>
+    </FrameLayout>
 </LinearLayout>
+
+</FrameLayout>

@@ -11,6 +11,13 @@ internal enum class MaterialKind {
 }
 
 private val author_prefix = Regex("^(?:[\\p{L}-]+\\s+[\\p{L}]\\.\\s*[\\p{L}]\\.\\s*[,.;]*\\s*)+")
+private val author_name = Regex("""[\p{L}-]+\s+\p{L}\.\s*\p{L}\.""")
+
+internal fun material_authors(material: Material): List<String> {
+	val prefix = author_prefix.find(material.title.trimStart())?.value ?: return emptyList()
+	return author_name.findAll(prefix).map { it.value.replace(Regex("""\s+"""), " ") }.toList()
+}
+
 private val title_tokens = Regex("[0-9]+|[^0-9]+")
 private val part_marker = Regex("(?<![\\p{L}\\p{N}_])(?:часть|части|ч\\.|том|т\\.|part|volume|тема|раздел)\\s*([0-9]+)", RegexOption.IGNORE_CASE)
 

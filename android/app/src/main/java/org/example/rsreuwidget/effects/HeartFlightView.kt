@@ -1,8 +1,5 @@
 package org.example.rsreuwidget.effects
 
-
-import org.example.rsreuwidget.pets.record_heart
-
 import android.content.Context
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
@@ -10,163 +7,94 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.os.SystemClock
 import android.view.View
-import kotlin.math.abs
 import kotlin.math.sin
+import kotlin.math.sqrt
 import kotlin.random.Random
 import org.example.rsreuwidget.R
 import org.example.rsreuwidget.pets.CatView
+import org.example.rsreuwidget.pets.record_heart
 
 internal class HeartFlightView(context: Context) : View(context) {
-	private data class Particle(val start: Long, val duration: Long, val x: Float, val y: Float,
-		val dx: Float, val dy: Float, val size: Float, val rotation: Float, val aimed: Boolean)
-
 	private val heart = BitmapFactory.decodeResource(resources, R.drawable.theme_heart_flight)
 	private val paint = Paint().apply { isFilterBitmap = false }
-	private val target = RectF()
-	private val location = IntArray(2)
-	private val origin = IntArray(2)
+	private val rect = RectF()
 	private val density = resources.displayMetrics.density
-	private val particles = ArrayList<Particle>()
 	private var pet: CatView? = null
-	private var jump_start: Long? = null
+	private var paw: View? = null
+	private var started = 0L
+	private var released = 0L
+	private var burst = 0L
+	private var size = 0f
+	private var x = 0f
+	private var y = 0f
+	private var end_x = 0f
+	private var end_y = 0f
+	private data class Particle(val x: Float, val y: Float, val size: Float)
+	private var particles = emptyList<Particle>()
 	var on_catch: ((Int) -> Unit)? = null
-	val busy get() = particles.isNotEmpty() || jump_start != null
+	val busy get() = paw != null || released != 0L || burst != 0L
 
-	init {
-		isClickable = false
-		isFocusable = false
-		importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
-	}
-
-
+	init { isClickable = false; isFocusable = false; importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
 
 	fun cancel() {
-		particles.clear()
-		pet?.set_heart_jump(null)
-		pet = null
-		jump_start = null
-		invalidate()
+		paw = null; pet?.set_heart_jump(null); pet = null; released = 0; burst = 0; invalidate()
+	}
+
+	private fun center(view: View): Pair<Float, Float> {
+		val origin = IntArray(2); val location = IntArray(2)
+		getLocationInWindow(origin); view.getLocationInWindow(location)
+		return (location[0] - origin[0] + view.width * view.scaleX / 2f) to (location[1] - origin[1] + view.height * view.scaleY / 2f)
+	}
+
+	fun hold(view: View, cat: CatView) {
+		cancel(); paw = view; pet = cat; started = SystemClock.uptimeMillis(); invalidate()
+	}
+
+	private fun charge_size(now: Long): Float {
+		val seconds = (now - started).coerceAtLeast(0L) / 1000f
+		return ((18f + 32f * sqrt(seconds)) * density).coerceAtMost(minOf(width, height).coerceAtLeast(1) * 0.80f)
 	}
 
 
 
-	fun launch(paw: View, cat: CatView) {
-		if (width == 0) return
-		if (pet != null && pet !== cat) cancel()
-		getLocationInWindow(origin)
-		paw.getLocationInWindow(location)
-		val x = location[0] - origin[0] + paw.width / 2f
-		val y = location[1] - origin[1] + paw.height / 2f
-		val now = SystemClock.uptimeMillis()
-		val random = Random.Default
-		val cat_available = cat.isAttachedToWindow
-
-		// Drop the oldest particles under heavy tapping instead of blocking the button.
-		while (particles.size + 14 > 140) particles.removeAt(0)
-
-		for (index in 0 until 14) {
-			val aimed = index < 3 && cat_available
-			val side = if (index % 2 == 0) -1f else 1f
-			val dx = if (aimed) {
-				side * (18f + random.nextFloat() * 48f) * density
-			} else if (index < 11) {
-				val edge = width * (0.12f + random.nextFloat() * 0.50f)
-				(if (side < 0f) -edge else width + edge) - x
-			} else {
-				width * random.nextFloat() - x
-			}
-			val size = (13f + random.nextFloat() * 15f) * density
-			val dy = if (aimed) 0f else -y - size * 2f - height * (0.08f + random.nextFloat() * 0.25f)
-			particles.add(Particle(now + random.nextLong(0L, 130L),
-				if (aimed) random.nextLong(1250L, 1650L) else random.nextLong(1500L, 2400L),
-				x, y, dx, dy, size, side * (15f + random.nextFloat() * 45f), aimed))
+	fun release_hold() {
+		val view = paw ?: return
+		val now = SystemClock.uptimeMillis(); val point = center(view)
+		x = point.first; y = point.second
+		size = charge_size(now)
+		particles = List((8 + size / density * 0.55f).toInt().coerceIn(8, 100)) {
+			Particle(Random.nextFloat() * 2f - 1f, Random.nextFloat() * 2f - 1f, 4f + Random.nextFloat() * 7f)
 		}
-
-		pet = cat
-		invalidate()
+		paw = null; released = now; invalidate()
 	}
 
-
+	private fun draw_heart(canvas: Canvas, x: Float, y: Float, size: Float, alpha: Int = 255) {
+		paint.alpha = alpha; rect.set(x-size/2,y-size/2,x+size/2,y+size/2)
+		canvas.drawBitmap(heart,null,rect,paint)
+	}
 
 	override fun onDraw(canvas: Canvas) {
-		super.onDraw(canvas)
-		val cat = pet ?: return
-		
 		val now = SystemClock.uptimeMillis()
-		val jump = jump_start
-
-		if (jump != null) {
-			val progress = (now - jump) / 700f
-			if (progress >= 1f) {
-				cat.set_heart_jump(null)
-				jump_start = null
-			} else cat.set_heart_jump(progress.coerceAtLeast(0f))
+		paw?.let { val p = center(it); draw_heart(canvas, p.first, p.second, charge_size(now)) }
+		if (released != 0L) {
+			val t = ((now-released)/850f).coerceIn(0f,1f)
+			val cat = pet
+			if (cat != null && cat.isAttachedToWindow) {
+				val p = center(cat); val head = cat.heart_target()
+				end_x = p.first-cat.width/2f+head.x; end_y = p.second-cat.height/2f+head.y
+			} else { end_x = x; end_y = y-60*density }
+			val arc = sin(t*Math.PI).toFloat()
+			draw_heart(canvas, x + (end_x-x)*t + arc*36*density, y + (end_y-y)*t - arc*50*density, size * (1f - 0.85f*t))
+			if (t >= 1f) { released = 0; burst = now; if (cat?.isAttachedToWindow == true) on_catch?.invoke(record_heart(context)) }
 		}
-
-		getLocationInWindow(origin)
-		if (cat.isAttachedToWindow) cat.getLocationInWindow(location)
-		val head = cat.heart_target()
-		val head_x = location[0] - origin[0] + head.x
-		val head_y = location[1] - origin[1] + head.y
-		val base_y = location[1] - origin[1] + cat.heart_rest_target().y
-		val iterator = particles.iterator()
-
-		while (iterator.hasNext()) {
-			val particle = iterator.next()
-			val age = now - particle.start
-			if (age < 0L) continue
-			if (age >= particle.duration) {
-				iterator.remove()
-				continue
-			}
-			val fraction = age.toFloat() / particle.duration
-			val arc = sin(fraction * Math.PI).toFloat()
-			val x: Float
-			val y: Float
-
-			if (particle.aimed) {
-				// Only a few hearts approach the cat; the others follow independent arcs.
-				x = particle.x + (head_x - particle.x) * fraction + particle.dx * arc
-				y = particle.y + (base_y - 19f * density - particle.y) * fraction - 32f * density * arc
-			} else {
-				// Rise across the entire screen; horizontal spread increases gradually.
-				x = particle.x + particle.dx * fraction * (0.30f + 0.70f * fraction)
-				y = particle.y + particle.dy * fraction * (1.25f - 0.25f * fraction)
-			}
-
-			if (particle.aimed && jump_start == null && fraction > 0.50f &&
-				abs(x - head_x) < 70f * density && abs(y - base_y) < 115f * density) {
-				jump_start = now
-				cat.set_heart_jump(0f)
-			}
-
-			if (particle.aimed && jump_start != null && abs(x - head_x) < 16f * density && abs(y - head_y) < 18f * density) {
-				iterator.remove()
-				val score = record_heart(context)
-				on_catch?.invoke(score)
-				continue
-			}
-			val size = particle.size * (1f - 0.15f * fraction)
-			if (!particle.aimed && (x + size < 0f || x - size > width || y + size < 0f)) {
-				iterator.remove()
-				continue
-			}
-			paint.alpha = if (!particle.aimed || fraction < 0.72f) 255
-				else (255f * (1f - fraction) / 0.28f).toInt().coerceIn(0, 255)
-			target.set(x - size / 2f, y - size / 2f, x + size / 2f, y + size / 2f)
-			canvas.save()
-			canvas.rotate(particle.rotation * fraction, x, y)
-			canvas.drawBitmap(heart, null, target, paint)
-			canvas.restore()
+		if (burst != 0L) {
+			val t = ((now-burst)/450f).coerceIn(0f,1f)
+			for (particle in particles) draw_heart(canvas, end_x + particle.x * t * 90 * density, end_y + particle.y * t * 75 * density, particle.size * density, (255 * (1-t)).toInt())
+			pet?.set_heart_jump(t)
+			if (t >= 1f) { pet?.set_heart_jump(null); burst = 0; pet = null }
 		}
-
-		if (particles.isNotEmpty() || jump_start != null) postInvalidateOnAnimation() else pet = null
+		if (busy) postInvalidateOnAnimation()
 	}
 
-
-
-	override fun onDetachedFromWindow() {
-		cancel()
-		super.onDetachedFromWindow()
-	}
+	override fun onDetachedFromWindow() { cancel(); super.onDetachedFromWindow() }
 }

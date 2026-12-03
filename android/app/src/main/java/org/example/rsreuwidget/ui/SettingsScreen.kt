@@ -128,6 +128,8 @@ private fun MainActivity.faculty_input(initial: String): AutoCompleteTextView {
 	}
 	return AutoCompleteTextView(this).apply {
 		university_input_style(this)
+		inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD or android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+		setSingleLine(true)
 		hint = tr(this@faculty_input, "Faculty abbreviation", "Сокращение факультета", "Sigle de la faculté")
 		threshold = 1
 		setDropDownBackgroundDrawable(ColorDrawable(palette.surface))
@@ -161,12 +163,17 @@ internal fun MainActivity.render_settings() {
 		source_label.visibility = if (selected_university == 2) View.VISIBLE else View.GONE
 		source_input.visibility = source_label.visibility
 	}
-	val extra = ExtraSettings(this)
+	var changed: () -> Unit = {}
+	val extra = ExtraSettings(this) { changed() }
+	content.addView(settings_label(tr(this, "Language", "Язык", "Langue")))
+	content.addView(dropdown(listOf("English", "Русский", "Français"), selected_language) { selected_language = it; changed() }, LinearLayout.LayoutParams(-1, dp(44)))
+	section_gap(8)
 	settings_section(tr(this, "University and group", "Университет и группа", "Université et groupe"))
 	content.addView(settings_label(tr(this, "University", "Университет", "Université")))
 	content.addView(choice_row(listOf("Радик", "Политех", tr(this, "Custom", "Свой", "Perso.")), selected_university) {
 		selected_university = it
 		update_source_fields()
+		changed()
 	})
 	content.addView(faculty_label)
 	content.addView(faculty, LinearLayout.LayoutParams(-1, -2))
@@ -186,13 +193,15 @@ internal fun MainActivity.render_settings() {
 	}
 	content.addView(teachers)
 	extra.render_schedule_options()
-	content.addView(command(tr(this, "Export to calendar", "Экспорт в календарь", "Exporter vers le calendrier")) { choose_calendar_export() }.align_settings_action())
+	section_gap(8)
+	content.addView(settings_label(tr(this, "Schedule data", "Данные расписания", "Données des cours")))
 	content.addView(text(tr(this, "Auto refresh: 60 min / MSK", "Автообновление: 60 мин / МСК", "Actualisation auto : 60 min / MSK"), 12f, muted))
 	settings_status = text("", 12f, muted).also { content.addView(it) }
 	update_settings_status()
+	content.addView(command(tr(this, "Export to calendar", "Экспорт в календарь", "Exporter vers le calendrier")) { choose_calendar_export() }.align_settings_action())
+	settings_section(tr(this, "Widgets", "Виджеты", "Widgets"))
+	extra.render_widgets_options()
 	settings_section(tr(this, "Interface", "Интерфейс", "Interface"))
-	content.addView(settings_label(tr(this, "Language", "Язык", "Langue")))
-	content.addView(dropdown(listOf("English", "Русский", "Français"), selected_language) { selected_language = it }, LinearLayout.LayoutParams(-1, dp(44)))
 	content.addView(settings_label(tr(this, "Theme", "Тема", "Thème")))
 	val theme_picker = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
 	fun refresh_theme_picker() {
@@ -200,15 +209,26 @@ internal fun MainActivity.render_settings() {
 		val index = themes.indexOfFirst { it.first == selected_theme }.coerceAtLeast(0)
 		selected_theme = themes[index].first
 		theme_picker.removeAllViews()
-		theme_picker.addView(dropdown(themes.map { it.second.label }, index) { selected_theme = themes[it].first }, LinearLayout.LayoutParams(-1, dp(44)))
+		theme_picker.addView(dropdown(themes.map { it.second.label }, index) { selected_theme = themes[it].first; changed() }, LinearLayout.LayoutParams(-1, dp(44)))
 	}
 	refresh_theme_picker()
 	content.addView(theme_picker)
+	val daily_theme = CheckBox(this).apply {
+		text = tr(this@render_settings, "New theme every day", "Новая тема каждый день", "Un thème par jour")
+		setTextColor(palette.primary)
+		typeface = display_font
+		buttonTintList = ColorStateList.valueOf(palette.accent)
+		isChecked = preferences(this@render_settings).getBoolean("daily_theme", false)
+	}
 	content.addView(settings_label(tr(this, "App icon", "Значок приложения", "Icône de l’application")))
 	content.addView(app_icon_picker(), LinearLayout.LayoutParams(-1, dp(44)))
+	content.addView(daily_theme)
 	content.addView(command(tr(this, "Theme editor", "Конструктор темы", "Éditeur de thème")) {
-		open_theme_editor(selected_theme) { selected_theme = it; refresh_theme_picker() }
+		open_theme_editor(selected_theme) { selected_theme = it; refresh_theme_picker(); changed() }
 	}.align_settings_action())
+	extra.render_theme_options()
+	section_gap(12)
+	content.addView(settings_label(tr(this, "Typography", "Типографика", "Typographie")))
 	content.addView(settings_label(tr(this, "Font", "Шрифт", "Police")))
 	val preview = text(tr(this, "Example: Read the source, Luke.", "Пример: Читай исходники, Люк.", "Exemple : Lis le code source, Luke."), 14f, muted).apply {
 		typeface = fonts.load(selected_font)
@@ -216,24 +236,46 @@ internal fun MainActivity.render_settings() {
 	content.addView(dropdown(fonts.names, selected_font, true) {
 		selected_font = it
 		preview.typeface = fonts.load(selected_font)
+		changed()
 	}, LinearLayout.LayoutParams(-1, dp(44)))
+	extra.render_text_options()
 	content.addView(preview)
 	section_gap(8)
-	extra.render_interface()
-	settings_section(tr(this, "Menu sections", "Разделы меню", "Rubriques du menu"))
-	val menu_options = org.example.rsreuwidget.campus.CampusPage.values().associateWith { page ->
-		CheckBox(this).apply {
-			text = campus_label(page)
-			typeface = display_font
-			setTextColor(palette.primary)
-			buttonTintList = ColorStateList.valueOf(palette.accent)
-			minHeight = dp(44)
-			isChecked = org.example.rsreuwidget.campus.campus_page_enabled(this@render_settings, page)
-			content.addView(this, LinearLayout.LayoutParams(-1, -2))
-		}
-	}
 	settings_section(tr(this, "Pets", "Питомцы", "Compagnons"))
 	extra.render_pets()
+	settings_section(tr(this, "Navigation and menu", "Навигация и меню", "Navigation et menu"))
+	extra.render_navigation()
+	fun menu_toggle(label: String, enabled: Boolean): CheckBox = CheckBox(this).apply {
+		text = label
+		typeface = display_font
+		setTextColor(palette.primary)
+		buttonTintList = ColorStateList.valueOf(palette.accent)
+		minHeight = dp(44)
+		isChecked = enabled
+		content.addView(this, LinearLayout.LayoutParams(-1, -2))
+	}
+	val extra_menu_options = linkedMapOf<String, CheckBox>()
+	val menu_options = linkedMapOf<org.example.rsreuwidget.campus.CampusPage, CheckBox>()
+	fun menu_item(key: String, label: String) {
+		extra_menu_options[key] = menu_toggle(label, org.example.rsreuwidget.campus.menu_section_enabled(this, key))
+	}
+	fun campus_item(page: org.example.rsreuwidget.campus.CampusPage) {
+		menu_options[page] = menu_toggle(campus_label(page), org.example.rsreuwidget.campus.campus_page_enabled(this, page))
+	}
+	content.addView(settings_label(tr(this, "Schedule", "Расписание", "Emploi du temps")))
+	menu_item("groups", tr(this, "Groups", "Группы", "Groupes"))
+	menu_item("teachers", tr(this, "Teachers", "Преподаватели", "Enseignants"))
+	menu_item("rooms", tr(this, "Rooms", "Аудитории", "Salles"))
+	section_gap(8)
+	content.addView(settings_label(tr(this, "University services", "Сервисы университета", "Services universitaires")))
+	for (page in listOf(org.example.rsreuwidget.campus.CampusPage.ATTESTATION,
+		org.example.rsreuwidget.campus.CampusPage.LIBRARY, org.example.rsreuwidget.campus.CampusPage.CONTACTS,
+		org.example.rsreuwidget.campus.CampusPage.MAP, org.example.rsreuwidget.campus.CampusPage.QA)) campus_item(page)
+	section_gap(8)
+	content.addView(settings_label(tr(this, "Personal tools", "Личные инструменты", "Outils personnels")))
+	menu_item("makeups", tr(this, "Make-up classes", "Отработки", "Rattrapages"))
+	menu_item("tasks", tr(this, "Tasks", "Задачи", "Tâches"))
+	campus_item(org.example.rsreuwidget.campus.CampusPage.GAMES)
 	settings_section(tr(this, "Notifications", "Уведомления", "Notifications"))
 	extra.render_notifications()
 	settings_section(tr(this, "Updates", "Обновления", "Mises à jour"))
@@ -244,62 +286,63 @@ internal fun MainActivity.render_settings() {
 	content.addView(command(tr(this, "Diagnostics", "Диагностика", "Diagnostic")) { show_diagnostics() }.align_settings_action())
 	content.addView(command(tr(this, "Cache management", "Управление кешем", "Gestion du cache")) { manage_cache() }.align_settings_action())
 	val sections = collapse_settings_sections()
-	fun reveal_university() {
-		val panel = sections.first()
-		if (panel.visibility != View.VISIBLE) {
-			val heading = content.getChildAt(content.indexOfChild(panel) - 1)
-			heading.performClick()
-		}
-	}
-	rule()
-	content.addView(command(tr(this, "Save", "Сохранить", "Enregistrer"), true) {
+	fun commit_settings(repaint: Boolean = true) {
+		if (!settings_open) return
+		val old_config = settings(this)
+		val old_language = interface_language(this)
+		val old_font = fonts.saved()
+		val old_size = text_scale(this)
+		val old_palette = palette
+		val old_logo = preferences(this).getBoolean("show_logo", true)
 		val name = group.text.toString().trim()
-		if (name.isBlank()) {
-			reveal_university()
-			group.error = tr(this, "Enter a group number", "Введите номер группы", "Saisissez un numéro de groupe")
-			return@command
-		}
-		val faculty_id = if (selected_university == 0) {
-			val chosen = faculties.firstOrNull { it.second.equals(faculty.text.toString().trim(), ignoreCase = true) }
-			if (chosen == null) {
-				reveal_university()
-				faculty.error = tr(this, "Enter a valid faculty abbreviation", "Введите сокращение факультета из подсказок", "Saisissez un sigle de faculté valide")
-				faculty.requestFocus()
-				return@command
-			}
-			chosen.first
-		} else config.faculty
+		val faculty_id = if (selected_university == 0) faculties.firstOrNull { it.second.equals(faculty.text.toString().trim(), ignoreCase = true) }?.first else old_config.faculty
 		val source_url = source_input.text.toString().trim()
-		if (selected_university == 2 && runCatching { org.example.rsreuwidget.schedule.sources.custom.custom_url(source_url, name, monday(today())) }.isFailure) {
-			reveal_university()
-			source_input.error = "HTTPS URL with {group} and {week} required"
-			return@command
-		}
-		val new_config = Settings(name, faculty_id, when (selected_university) { 1 -> "sheets"; 2 -> "custom"; else -> "rsreu" }, source_url)
-		interface_font = fonts.load(selected_font)
-		preferences(this).edit().putInt("interface_font", selected_font)
-			.putString("interface_theme", selected_theme).apply()
-		val menu_preferences = preferences(this).edit()
+		val valid_url = selected_university != 2 || runCatching { org.example.rsreuwidget.schedule.sources.custom.custom_url(source_url, name, monday(today())) }.isSuccess
+		val new_config = if (name.isNotBlank() && faculty_id != null && valid_url) Settings(name, faculty_id, when (selected_university) { 1 -> "sheets"; 2 -> "custom"; else -> "rsreu" }, source_url) else old_config
+		val menu_preferences = preferences(this).edit().putInt("interface_font", selected_font)
+			.putString("interface_theme", selected_theme).putBoolean("daily_theme", daily_theme.isChecked)
 		for ((page, toggle) in menu_options) menu_preferences.putBoolean("menu_${page.name.lowercase(java.util.Locale.ROOT)}", toggle.isChecked)
+		for ((key, toggle) in extra_menu_options) menu_preferences.putBoolean("menu_$key", toggle.isChecked)
 		menu_preferences.apply()
 		extra.save()
+		val language = listOf("en", "ru", "fr")[selected_language]
+		save_settings(this, new_config, teachers.isChecked, language)
+		interface_font = fonts.load(selected_font)
 		apply_palette()
-		save_settings(this, new_config, teachers.isChecked, listOf("en", "ru", "fr")[selected_language])
-		settings_open = false
-		finished_expanded = false
-		if (new_config != config) {
+		if (new_config != old_config) {
 			selected_date = today()
-			makeups_open = false
-			tasks_open = false
-			browse_mode = null
+			makeups_open = false; tasks_open = false; browse_mode = null
+			request_refresh(this, monday(selected_date))
 		}
-		render_schedule()
 		render_widgets(this)
 		configure_reminders(this)
-		if (extra.notifications_requested() && Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+		if (repaint && extra.notifications_requested() && Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
 			requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 200)
-		request_refresh(this, monday(selected_date))
-		if (monday(selected_date) != monday(today())) request_refresh(this)
-	}.align_settings_action())
+		if (repaint && (old_logo != preferences(this).getBoolean("show_logo", true) || old_palette != palette || old_language != language || old_font != selected_font || old_size != text_scale(this))) {
+			val opened = sections.map { it.visibility == View.VISIBLE }
+			val y = scroll.scrollY
+			render_settings()
+			var index = 0
+			for (i in 0 until content.childCount) {
+				val heading = content.getChildAt(i)
+				if (heading is SettingsHeading && opened.getOrNull(index++) == true) heading.performClick()
+			}
+			scroll.post { scroll.scrollTo(0, y) }
+		}
+	}
+	changed = { commit_settings() }
+	settings_commit = { commit_settings(false) }
+	for (toggle in menu_options.values + extra_menu_options.values + listOf(teachers, daily_theme)) toggle.setOnCheckedChangeListener { _, _ -> changed() }
+	val deferred = Runnable { if (settings_open && group.isAttachedToWindow) commit_settings(false) }
+	val watcher = object : android.text.TextWatcher {
+		override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+		override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+			group.removeCallbacks(deferred); group.postDelayed(deferred, 1000L)
+		}
+		override fun afterTextChanged(s: android.text.Editable?) {}
+	}
+	for (field in listOf(group, faculty, source_input)) field.addTextChangedListener(watcher)
+	rule()
+	content.addView(text(tr(this, "Settings are saved automatically. Only valid schedule details are applied.", "Настройки сохраняются автоматически. Для расписания применяются только корректные данные.", "Enregistrement automatique. Seules les données valides sont appliquées."), 12f, muted))
 	content.addView(text("Shhdule / v${packageManager.getPackageInfo(packageName, 0).versionName}", 12f, muted))
 }

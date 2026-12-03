@@ -99,6 +99,23 @@ internal class CatMotion(private val random: Random = Random.Default) {
 
 
 
+	private var panic_left = 0L
+	private var turn_in = 0L
+
+	fun panic() {
+		stop_meow()
+		cancel_reaction()
+		panic_left = 3000L
+		turn_in = 0L
+		set_state(State.WALK, 0L)
+	}
+
+	fun calm() {
+		panic_left = 0L
+	}
+
+
+
 	fun advance(elapsed: Long, travel_limit: Float, speed: Float) {
 		val left = travel_limit * 0.25f
 		val right = travel_limit * 0.75f
@@ -108,6 +125,23 @@ internal class CatMotion(private val random: Random = Random.Default) {
 		}
 
 		position = position.coerceIn(left, right)
+		if (panic_left > 0L) {
+			panic_left = (panic_left - elapsed).coerceAtLeast(0L)
+			val intensity = panic_left / 3000f
+			turn_in -= elapsed
+			if (turn_in <= 0L || position <= left || position >= right) {
+				direction = when {
+					position <= left -> 1
+					position >= right -> -1
+					else -> -direction
+				}
+				turn_in = random.nextLong(180, 460) + ((1f - intensity) * 350).toLong()
+			}
+			position = (position + direction * speed * (1f + 5f * intensity) * elapsed / 1000f).coerceIn(left, right)
+			state_age += elapsed
+			if (panic_left == 0L) choose_action()
+			return
+		}
 		val reaction = reaction_age
 		if (reaction != null) {
 			val age = reaction + elapsed

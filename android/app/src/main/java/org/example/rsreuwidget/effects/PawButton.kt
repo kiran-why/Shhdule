@@ -1,38 +1,31 @@
 package org.example.rsreuwidget.effects
 
 import android.content.Context
-import android.graphics.BitmapFactory
-import android.graphics.Canvas
-import android.graphics.Paint
-import android.graphics.RectF
-import android.os.SystemClock
+import android.view.MotionEvent
 import android.widget.ImageView
-import org.example.rsreuwidget.R
 
 internal class PawButton(context: Context) : ImageView(context) {
-	private val glow = BitmapFactory.decodeResource(resources, R.drawable.theme_paw_glow)
-	private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
-	private val bounds = RectF()
-	private var flash_start: Long? = null
+	var on_hold: (() -> Unit)? = null
+	var on_release: (() -> Unit)? = null
+	var on_cancel: (() -> Unit)? = null
 
-	fun flash() {
-		flash_start = SystemClock.uptimeMillis()
-		invalidate()
-	}
-
-
-
-	override fun onDraw(canvas: Canvas) {
-		val start = flash_start
-		if (start != null) {
-			val progress = ((SystemClock.uptimeMillis() - start) / 360f).coerceIn(0f, 1f)
-			val size = minOf(width - paddingLeft - paddingRight, height - paddingTop - paddingBottom).coerceAtLeast(0)
-			val radius = size * (64f / 48f) / 2f
-			bounds.set(width / 2f - radius, height / 2f - radius, width / 2f + radius, height / 2f + radius)
-			paint.alpha = (105f * (1f - progress)).toInt()
-			canvas.drawBitmap(glow, null, bounds, paint)
-			if (progress < 1f) postInvalidateOnAnimation() else flash_start = null
+	override fun onTouchEvent(event: MotionEvent): Boolean {
+		when (event.actionMasked) {
+			MotionEvent.ACTION_DOWN -> {
+				parent?.requestDisallowInterceptTouchEvent(true)
+				animate().scaleX(0.82f).scaleY(0.82f).setDuration(100).start()
+				on_hold?.invoke()
+				return true
+			}
+			MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+				parent?.requestDisallowInterceptTouchEvent(false)
+				animate().scaleX(1f).scaleY(1f).setDuration(120).start()
+				if (event.actionMasked == MotionEvent.ACTION_UP) { on_release?.invoke(); performClick() } else on_cancel?.invoke()
+				return true
+			}
 		}
-		super.onDraw(canvas)
+		return true
 	}
+
+	override fun performClick(): Boolean { super.performClick(); return true }
 }

@@ -20,9 +20,14 @@ import org.example.rsreuwidget.themes.schedule_theme
 @Suppress("DEPRECATION")
 internal fun MainActivity.apply_palette() {
 	palette = schedule_theme(this)
+	root.setBackgroundColor(palette.background)
+	desert_cactus.visibility = if (palette == ScheduleTheme.DESERT && background_enabled(this)) View.VISIBLE else View.GONE
 	if (palette == ScheduleTheme.SOFTPAW && background_enabled(this)) scroll.background = SoftpawBackground(this)
 	else if (palette == ScheduleTheme.SHHWARE && background_enabled(this)) scroll.background = ShhwareBackground(this)
-	else scroll.setBackgroundColor(palette.background)
+	else if (background_enabled(this) && palette.name in listOf("JUNGLE","AQUATIC","WINTER","SPACE","DESERT")) {
+		scroll.setBackgroundColor(android.graphics.Color.TRANSPARENT)
+		root.background = org.example.rsreuwidget.themes.SceneBackground(this, palette)
+	} else scroll.setBackgroundColor(palette.background)
 	window.statusBarColor = palette.background
 	window.navigationBarColor = palette.background
 	val light_flags = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
@@ -40,10 +45,10 @@ internal fun MainActivity.theme_footer() {
 			scaleType = ImageView.ScaleType.FIT_CENTER
 			contentDescription = tr(this@theme_footer, "Paw", "Лапка", "Patte")
 			isFocusable = true
-			setOnClickListener {
-				flash()
-				heart_flight.launch(this, cat)
-			}
+			isClickable = true
+			on_hold = { heart_flight.hold(this, cat) }
+			on_release = { heart_flight.release_hold() }
+			on_cancel = { heart_flight.cancel() }
 		}
 		content.addView(paw, LinearLayout.LayoutParams(dp(100), dp(100)).apply { gravity = Gravity.CENTER_HORIZONTAL })
 		val score = text("", 12f, muted).apply { gravity = Gravity.CENTER }
@@ -51,8 +56,9 @@ internal fun MainActivity.theme_footer() {
 		update_score(heart_score(this))
 		heart_flight.on_catch = { update_score(it) }
 		content.addView(score)
+
 	} else if (palette == ScheduleTheme.SHHWARE) {
-		val terminal = command(">_", plain = true) { open_terminal() }.apply {
+		val terminal = command("▸_", plain = true) { open_terminal() }.apply {
 			textSize = 32f
 			contentDescription = tr(this@theme_footer, "Open terminal", "Открыть терминал", "Ouvrir le terminal")
 		}

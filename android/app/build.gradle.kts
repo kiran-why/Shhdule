@@ -9,8 +9,8 @@ android {
         applicationId = "org.example.rsreuwidget"
         minSdk = 26
         targetSdk = 35
-        versionCode = 70
-        versionName = "1.0.0"
+        versionCode = 81
+        versionName = "1.1.0-prototype.10"
     }
     compileOptions {
         isCoreLibraryDesugaringEnabled = true

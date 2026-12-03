@@ -20,13 +20,26 @@ internal data class ScheduleTheme(val name: String, val label: String, val backg
 			0xFFC9DCE9.toInt(), 0xFF246DA8.toInt(), Color.WHITE, 0xFF246DA8.toInt(), 0, false, true, true,
 			0xFFF1F6FA.toInt(), 0xFF246DA8.toInt())
 		val CUSTOM = SHHWARE.copy(name = "CUSTOM", label = "Custom", show_logo = false)
-		fun values() = arrayOf(SHHWARE, SOFTPAW, RSREU, CUSTOM)
+		private fun scene(name: String, label: String, bg: Long, fg: Long, accent: Long, surface: Long) =
+			SHHWARE.copy(name = name, label = label, background = bg.toInt(), surface = surface.toInt(), primary = fg.toInt(),
+				muted = fg.toInt(), border = surface.toInt(), selected = surface.toInt(), on_selected = fg.toInt(),
+				accent = accent.toInt(), show_logo = false, browse_fill = bg.toInt(), browse_border = accent.toInt())
+		val JUNGLE = scene("JUNGLE", "Jungle", 0xFF10251B, 0xFFE2F4CF, 0xFFA8D982, 0xFF294B32)
+		val AQUATIC = scene("AQUATIC", "Aquatic", 0xFF102C3B, 0xFFE1F7FF, 0xFF76DCD5, 0xFF20475C)
+		val WINTER = scene("WINTER", "Winter", 0xFF172C42, 0xFFF1F9FF, 0xFFFFCE86, 0xFF32495C)
+		val SPACE = scene("SPACE", "Space", 0xFF151328, 0xFFF0E5FF, 0xFFBC9BFF, 0xFF302849)
+		val DESERT = scene("DESERT", "Desert", 0xFF302219, 0xFFFFEACB, 0xFFF6BD79, 0xFF59402B)
+		fun values() = arrayOf(SHHWARE, SOFTPAW, RSREU, JUNGLE, AQUATIC, WINTER, SPACE, DESERT, CUSTOM)
 	}
 }
 
 
 
 internal fun schedule_theme(context: Context): ScheduleTheme {
+	if (preferences(context).getBoolean("daily_theme", false)) {
+		val themes = theme_choices(context).map { it.second }
+		return themes[Math.floorMod(java.time.LocalDate.now().toEpochDay(), themes.size.toLong()).toInt()]
+	}
 	val name = preferences(context).getString("interface_theme", ScheduleTheme.SHHWARE.name)
 	if (name == "VIKUSYA") return ScheduleTheme.SOFTPAW
 	if (name == "CUSTOM" || name?.startsWith("CUSTOM:") == true) return custom_theme(context, name)

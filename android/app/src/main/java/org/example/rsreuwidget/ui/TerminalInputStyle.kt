@@ -18,11 +18,11 @@ private class InputPrompt(field: EditText, color: Int) : Drawable() {
 		textSize = field.textSize
 		typeface = field.typeface
 	}
-	override fun getIntrinsicWidth(): Int = ceil(paint.measureText("> ")).toInt().coerceAtLeast(1)
+	override fun getIntrinsicWidth(): Int = ceil(paint.measureText("▸ ")).toInt().coerceAtLeast(1)
 	override fun getIntrinsicHeight(): Int = ceil(paint.descent() - paint.ascent()).toInt().coerceAtLeast(1)
 	override fun draw(canvas: Canvas) {
 		val baseline = bounds.exactCenterY() - (paint.ascent() + paint.descent()) / 2f
-		canvas.drawText(">", bounds.left.toFloat(), baseline, paint)
+		canvas.drawText("▸", bounds.left.toFloat(), baseline, paint)
 	}
 	override fun setAlpha(alpha: Int) { paint.alpha = alpha; invalidateSelf() }
 	override fun setColorFilter(colorFilter: ColorFilter?) { paint.colorFilter = colorFilter; invalidateSelf() }
@@ -34,6 +34,7 @@ private class InputPrompt(field: EditText, color: Int) : Drawable() {
 
 internal fun EditText.terminal_input_style(color: Int, show_prompt: Boolean = true) {
 	if (show_prompt) {
+		imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE
 		setCompoundDrawablesRelativeWithIntrinsicBounds(InputPrompt(this, color), null, null, null)
 		compoundDrawablePadding = (resources.displayMetrics.density * 4).toInt()
 	}

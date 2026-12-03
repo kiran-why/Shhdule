@@ -62,9 +62,14 @@ private fun MainActivity.edit_task(tasks: List<PersonalTask>, task: PersonalTask
 		suggestions.removeAllViews()
 		val selected = chosen_subject
 		if (selected != null) {
-			suggestions.addView(browse_field("> ${display_subject(this, selected)}  ×") {
+			suggestions.addView(browse_field("▸ ${display_subject(this, selected)}") {
 				chosen_subject = null
 				show_suggestions()
+			}.apply {
+				val cross = getDrawable(org.example.rsreuwidget.R.drawable.makeup_delete)?.mutate()
+				cross?.setTint(palette.primary)
+				cross?.setBounds(0, 0, dp(22), dp(22))
+				setCompoundDrawablesRelative(null, null, cross, null)
 			})
 			return
 		}
@@ -194,13 +199,14 @@ internal fun MainActivity.render_tasks() {
 		content.addView(text(listOf("$status · ${task.date}", task.due_time, task.due_lesson).filter { it.isNotBlank() }.joinToString(" · "), 12f, muted))
 		if (task.details.isNotBlank()) content.addView(text(task.details, 13f))
 		val actions = row()
-		cell(actions, command(if (task.done) tr(this, "Reopen", "Вернуть", "Rouvrir") else tr(this, "Done", "Готово", "Terminé")) {
-			update_tasks(tasks.map { if (it.id == task.id) it.copy(done = !it.done) else it })
-		})
-		cell(actions, command(tr(this, "Edit", "Изменить", "Modifier")) { edit_task(tasks, task) })
-		cell(actions, command(tr(this, "Delete", "Удалить", "Supprimer")) {
+		cell(actions, text("", 12f))
+		actions.addView(subject_icon(org.example.rsreuwidget.R.drawable.makeup_edit, tr(this, "Edit", "Изменить", "Modifier")) { edit_task(tasks, task) })
+		actions.addView(subject_icon(org.example.rsreuwidget.R.drawable.makeup_delete, tr(this, "Delete", "Удалить", "Supprimer")) {
 			confirm_makeup_delete(tr(this, "Delete task?", "Удалить задачу?", "Supprimer la tâche ?")) { update_tasks(tasks.filterNot { it.id == task.id }) }
 		})
+		actions.addView(overflow_action(listOf((if (task.done) tr(this, "Reopen", "Вернуть", "Rouvrir") else tr(this, "Done", "Готово", "Terminé")) to {
+			update_tasks(tasks.map { if (it.id == task.id) it.copy(done = !it.done) else it }); Unit
+		})))
 		content.addView(actions)
 		rule()
 	}

@@ -77,12 +77,13 @@ internal fun MainActivity.open_navigation_menu() {
 				if (settings_item && settings_open) return@setOnClickListener
 				if (terminal_screen != null) close_terminal()
 				if (!settings_item) campus.page = null
+				if (settings_open) { settings_commit?.invoke(); settings_commit = null }
 				settings_open = false
 				free_rooms_requested = false
 				action()
 			}
 		}
-		entry.addView(text(if (active) ">" else " ", 14f, color), LinearLayout.LayoutParams(dp(18), -2))
+		entry.addView(text(if (active) "▸" else " ", 14f, color), LinearLayout.LayoutParams(dp(18), -2))
 		entry.addView(ImageView(this).apply {
 			setImageResource(icon)
 			setColorFilter(color)
@@ -98,14 +99,14 @@ internal fun MainActivity.open_navigation_menu() {
 			setMargins(0, dp(8), 0, dp(8))
 		})
 	}
-	item(navigation, R.drawable.navigation_groups, tr(this, "Groups", "Группы", "Groupes"), !settings_open && !makeups_open && !tasks_open && campus.page == null && browse_mode == null) {
+	if (org.example.rsreuwidget.campus.menu_section_enabled(this, "groups")) item(navigation, R.drawable.navigation_groups, tr(this, "Groups", "Группы", "Groupes"), !settings_open && !makeups_open && !tasks_open && campus.page == null && browse_mode == null) {
 		switch_browse(null)
 	}
 	if (settings(this).university == "rsreu") {
-		item(navigation, R.drawable.navigation_teachers, tr(this, "Teachers", "Преподаватели", "Enseignants"), !settings_open && browse_mode == BrowseMode.TEACHER) { switch_browse(BrowseMode.TEACHER) }
-		item(navigation, R.drawable.navigation_rooms, tr(this, "Rooms", "Аудитории", "Salles"), !settings_open && browse_mode == BrowseMode.ROOM) { switch_browse(BrowseMode.ROOM) }
+		if (org.example.rsreuwidget.campus.menu_section_enabled(this, "teachers")) item(navigation, R.drawable.navigation_teachers, tr(this, "Teachers", "Преподаватели", "Enseignants"), !settings_open && browse_mode == BrowseMode.TEACHER) { switch_browse(BrowseMode.TEACHER) }
+		if (org.example.rsreuwidget.campus.menu_section_enabled(this, "rooms")) item(navigation, R.drawable.navigation_rooms, tr(this, "Rooms", "Аудитории", "Salles"), !settings_open && browse_mode == BrowseMode.ROOM) { switch_browse(BrowseMode.ROOM) }
 	}
-	if (settings(this).university == "rsreu" && CampusPage.values().any { org.example.rsreuwidget.campus.campus_page_enabled(this, it) }) {
+	if (settings(this).university == "rsreu" && CampusPage.values().any { it != CampusPage.GAMES && org.example.rsreuwidget.campus.campus_page_enabled(this, it) }) {
 		separator(navigation)
 		if (org.example.rsreuwidget.campus.campus_page_enabled(this, CampusPage.ATTESTATION)) item(navigation, R.drawable.navigation_attestation, campus_label(CampusPage.ATTESTATION), !settings_open && campus.page == CampusPage.ATTESTATION) { open_campus(CampusPage.ATTESTATION) }
 		if (org.example.rsreuwidget.campus.campus_page_enabled(this, CampusPage.LIBRARY)) item(navigation, R.drawable.navigation_library, campus_label(CampusPage.LIBRARY), !settings_open && campus.page == CampusPage.LIBRARY) { open_campus(CampusPage.LIBRARY) }
@@ -114,18 +115,26 @@ internal fun MainActivity.open_navigation_menu() {
 		if (org.example.rsreuwidget.campus.campus_page_enabled(this, CampusPage.QA)) item(navigation, R.drawable.navigation_library, campus_label(CampusPage.QA), !settings_open && campus.page == CampusPage.QA) { open_campus(CampusPage.QA) }
 	}
 	separator(navigation)
-	item(navigation, R.drawable.navigation_makeups, tr(this, "Make-up classes", "Отработки", "Rattrapages"), !settings_open && makeups_open) {
+	if (org.example.rsreuwidget.campus.menu_section_enabled(this, "makeups")) item(navigation, R.drawable.navigation_makeups, tr(this, "Make-up classes", "Отработки", "Rattrapages"), !settings_open && makeups_open) {
 		browse_mode = null
 		tasks_open = false
+		settings_open = false
+		campus.page = null
 		makeups_open = true
 		finished_expanded = false
 		render_schedule()
 	}
-	item(navigation, R.drawable.navigation_tasks, tr(this, "Tasks", "Задачи", "Tâches"), !settings_open && tasks_open) {
+	if (org.example.rsreuwidget.campus.menu_section_enabled(this, "tasks")) item(navigation, R.drawable.navigation_tasks, tr(this, "Tasks", "Задачи", "Tâches"), !settings_open && tasks_open) {
 		browse_mode = null
 		makeups_open = false
+		settings_open = false
+		campus.page = null
 		tasks_open = true
 		render_schedule()
+	}
+	if (org.example.rsreuwidget.campus.campus_page_enabled(this, CampusPage.GAMES)) {
+		separator(navigation)
+		item(navigation, R.drawable.navigation_games, campus_label(CampusPage.GAMES), campus.page == CampusPage.GAMES) { open_campus(CampusPage.GAMES) }
 	}
 	separator(panel)
 	item(panel, R.drawable.navigation_settings, tr(this, "Settings", "Настройки", "Paramètres"), settings_open, settings_item = true) { render_settings() }

@@ -77,6 +77,7 @@ private fun MainActivity.attestation_login() {
 	content.addView(text(tr(this, "Sign in to RSREU", "Авторизация РГРТУ", "Connexion au portail"), 17f).apply { gravity = Gravity.CENTER })
 	section_gap(8)
 	val login = settings_input("").apply {
+		imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_NEXT
 		hint = tr(this@attestation_login, "Login", "Логин", "Identifiant")
 		setHintTextColor(muted)
 		inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
@@ -150,10 +151,10 @@ private fun MainActivity.attestation_table(snapshot: AttestationSnapshot) {
 	val state = campus.attestation
 	val semester = snapshot.semesters.getOrNull(state.selected) ?: return
 	val navigation = row()
-	val prev = command("‹", plain = true) {
+	val prev = command("◂", plain = true) {
 		if (state.selected > 0) { state.selected--; render_schedule() }
 	}.apply { isEnabled = state.selected > 0; alpha = if (isEnabled) 1f else 0.3f }
-	val next = command("›", plain = true) {
+	val next = command("▸", plain = true) {
 		if (state.selected < snapshot.semesters.lastIndex) { state.selected++; render_schedule() }
 	}.apply { isEnabled = state.selected < snapshot.semesters.lastIndex; alpha = if (isEnabled) 1f else 0.3f }
 	navigation.addView(prev, LinearLayout.LayoutParams(dp(42), -2))

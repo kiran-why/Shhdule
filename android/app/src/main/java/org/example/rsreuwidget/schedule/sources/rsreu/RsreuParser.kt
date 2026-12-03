@@ -136,7 +136,7 @@ internal fun parse_week_table(document: Document, week: LocalDate, browsing: Boo
 			val lessons = cell.children().filter { it.tagName() == "div" }
 			if (lessons.isEmpty()) throw IOException("Invalid class cell")
 			val parsed = lessons.map { parse_lesson(it, browsing) }
-			for ((key, parts) in parsed.groupBy { it.title to it.type }) {
+			for ((key, parts) in parsed.groupBy { Triple(it.title, it.type, it.room.endsWith("REMOTE")) }) {
 				days[day].add(Lesson(time, key.first, key.second, combined_details(parts) { it.room }, combined_details(parts) { it.teacher }, groups = combined_details(parts) { it.groups },
 					teacher_links = parts.flatMap { it.teacher_links }.distinctBy { it.id }, room_links = parts.flatMap { it.room_links }.distinctBy { it.id }))
 			}

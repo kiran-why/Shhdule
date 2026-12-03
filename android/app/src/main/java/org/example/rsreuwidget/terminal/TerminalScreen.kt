@@ -41,13 +41,14 @@ internal class TerminalScreen(context: Context, private val font: Typeface, priv
 		setBackgroundColor(Color.BLACK)
 		isFocusableInTouchMode = true
 		val top = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
-		top.addView(button("←", 24f) { on_exit() }.apply {
+		top.addView(button("◂", 24f) { on_exit() }.apply {
 			contentDescription = tr(context, "Back", "Назад", "Retour")
 		}, LayoutParams(dp(44), dp(44)))
 		top.addView(label("Shhware / Terminal", 15f), LayoutParams(0, -2, 1f))
 		addView(top, LayoutParams(-1, dp(44)))
 		if (cats_enabled(context)) addView(cat, LayoutParams(-1, dp(64)))
-		add_rule()
+		if (cats_enabled(context) && cat.is_dino()) addView(View(context).apply { setBackgroundColor(0xFF808080.toInt()) }, LayoutParams(-1, dp(1).coerceAtLeast(1)))
+		else add_rule()
 		history.addView(output, android.widget.FrameLayout.LayoutParams(-1, -2))
 		history.isFillViewport = true
 		output.setPadding(dp(12), dp(8), dp(12), dp(8))
@@ -76,6 +77,7 @@ internal class TerminalScreen(context: Context, private val font: Typeface, priv
 					if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) submit()
 					true
 				} else if (action == EditorInfo.IME_ACTION_SEND) {
+					context.getSystemService(android.view.inputmethod.InputMethodManager::class.java)?.hideSoftInputFromWindow(windowToken, 0)
 					submit()
 					true
 				} else false
@@ -225,7 +227,7 @@ internal class TerminalScreen(context: Context, private val font: Typeface, priv
 			setOnClickListener { stop_matrix() }
 		}
 		panel.addView(rain, FrameLayout.LayoutParams(-1, -1))
-		panel.addView(button(tr(context, "[ q / stop ]", "[ q / выход ]", "[ q / arrêt ]"), 13f) { stop_matrix() }.apply {
+		panel.addView(button(tr(context, "q / stop", "q / выход", "q / arrêt"), 13f) { stop_matrix() }.apply {
 			setBackgroundColor(Color.BLACK)
 		}, FrameLayout.LayoutParams(-1, dp(36), Gravity.BOTTOM))
 		history.visibility = View.GONE

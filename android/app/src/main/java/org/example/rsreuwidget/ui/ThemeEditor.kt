@@ -71,13 +71,13 @@ internal fun MainActivity.open_theme_editor(selected_id: String, on_saved: (Stri
 	val preview = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(8), dp(12), dp(8)) }
 	val preview_title = text("Shhdule", 18f)
 	val preview_card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(8), dp(4), dp(8), dp(4)) }
-	val preview_time = text("> 02 / 09:55–11:30", 12f)
+	val preview_time = text("▸ 02 / 09:55–11:30", 12f)
 	val preview_subject = text(tr(this, "Mathematics", "Математика", "Mathématiques"), 16f)
 	val preview_types = row()
 	val type_labels = listOf(tr(this,"Lecture","Лекция","Cours"), tr(this,"Practice","Практика","TD"), tr(this,"Lab","Лаб.","TP"))
 	val type_views = type_labels.map { label -> text(label, 12f).also { cell(preview_types, it) } }
-	val preview_selected = text(tr(this, "> Today", "> Сегодня", "> Aujourd’hui"), 14f)
-	val preview_accent = text(tr(this, "[ Refresh ]", "[ Обновить ]", "[ Actualiser ]"), 13f)
+	val preview_selected = text(tr(this, "▸ Today", "▸ Сегодня", "▸ Aujourd’hui"), 14f)
+	val preview_accent = text(tr(this, "Refresh", "Обновить", "Actualiser"), 13f)
 	preview.addView(preview_title)
 	preview_card.addView(preview_time)
 	preview_card.addView(preview_subject)
@@ -119,10 +119,9 @@ internal fun MainActivity.open_theme_editor(selected_id: String, on_saved: (Stri
 		isChecked = checked
 		panel.addView(this)
 	}
-	val logo = toggle(tr(this,"Show Shhware logo","Показывать логотип Shhware","Afficher le logo Shhware"), initial.optBoolean("show_logo"))
 	val system_font = toggle(tr(this,"Use system font","Использовать системный шрифт","Police système"), initial.optBoolean("system_font"))
 	fun read_theme(): ScheduleTheme {
-		val json = JSONObject().put("version", 2).put("name", name.text.toString()).put("show_logo", logo.isChecked).put("system_font", system_font.isChecked)
+		val json = JSONObject().put("version", 2).put("name", name.text.toString()).put("system_font", system_font.isChecked)
 		for ((key, field) in theme_fields.zip(fields)) json.put(key, field.text.toString().trim())
 		return parse_custom_theme(json)
 	}
@@ -152,7 +151,7 @@ internal fun MainActivity.open_theme_editor(selected_id: String, on_saved: (Stri
 		val json = theme_json(theme)
 		name.setText(theme.label)
 		for ((key, field) in theme_fields.zip(fields)) field.setText(json.getString(key))
-		logo.isChecked = theme.show_logo
+
 		system_font.isChecked = theme.system_font
 		update_preview()
 	}
@@ -163,7 +162,6 @@ internal fun MainActivity.open_theme_editor(selected_id: String, on_saved: (Stri
 	}
 	(name.let { listOf(it) } + fields).forEach { it.addTextChangedListener(watcher) }
 	system_font.setOnCheckedChangeListener { _, _ -> update_preview() }
-	logo.setOnCheckedChangeListener { _, _ -> update_preview() }
 	// Loading a base is explicit; it does not overwrite that saved theme.
 	panel.addView(settings_label(tr(this,"Start from","Основа новой темы","Base du nouveau thème")))
 	panel.addView(dropdown(listOf(new_name) + choices.map { it.second.label }, 0) { index ->
@@ -185,7 +183,7 @@ internal fun MainActivity.open_theme_editor(selected_id: String, on_saved: (Stri
 	})
 	panel.addView(command(tr(this,"Import theme (paste JSON)","Импорт темы (вставить JSON)","Importer un thème (coller JSON)")) {
 		val (import_dialog, import_panel) = makeup_dialog("JSON")
-		val input = settings_input("").apply { setSingleLine(false); minLines = 4; gravity = Gravity.TOP }
+		val input = settings_input("").apply { setSingleLine(false); imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_NONE; minLines = 4; gravity = Gravity.TOP }
 		import_panel.addView(input)
 		import_panel.addView(command(tr(this,"Import","Импорт","Importer")) {
 			runCatching { require(input.length() <= 8192); parse_custom_theme(JSONObject(input.text.toString())) }.onSuccess { theme ->

@@ -88,7 +88,7 @@ internal fun MainActivity.app_icon_picker(): android.widget.TextView {
 	val labels = launcher_icon_labels()
 	val field = dropdown_field(labels[active_launcher_icon()])
 	field.setOnClickListener {
-		choose_app_icon { field.text = "> ${labels[active_launcher_icon()]}  ▾" }
+		choose_app_icon { field.text = "▸ ${labels[active_launcher_icon()]}  ▾" }
 	}
 	return field
 }
@@ -132,12 +132,12 @@ internal fun MainActivity.choose_app_icon(on_changed: () -> Unit = {}) {
 		tr(this,"Export/share custom PNG","Экспорт/поделиться PNG","Exporter/partager PNG"))
 	val (dialog, panel) = makeup_dialog(tr(this,"App icon / shortcuts","Значок приложения / ярлыки","Icône / raccourcis"))
 	val selected = active_launcher_icon()
-	val resources = listOf(R.drawable.shh_favicon, R.drawable.theme_paw_button, R.drawable.launcher_terminal)
+	val resources = listOf(R.drawable.launcher_original, R.drawable.theme_paw_button, R.drawable.launcher_terminal)
 	val saved_preview = custom_icon(this).takeIf { it.isFile }?.let { BitmapFactory.decodeFile(it.path) }
 	for ((choice, label) in choices.withIndex()) {
 		val active = choice == selected
 		val entry = row()
-		entry.addView(text(if (active) ">" else " ", 14f), LinearLayout.LayoutParams(dp(18), -2))
+		entry.addView(text(if (active) "▸" else " ", 14f), LinearLayout.LayoutParams(dp(18), -2))
 		if (choice < resources.size || choice == 5 && saved_preview != null) {
 			entry.addView(ImageView(this).apply {
 				if (choice < resources.size) setImageResource(resources[choice]) else setImageBitmap(saved_preview)

@@ -34,7 +34,9 @@ internal fun snapshot(context: Context, date: LocalDate = today()): Snapshot {
 		}
 		val sync = if (error.isBlank()) "SYNCED ${week.getString("updated")} MSK" else "$error / CACHE"
 		val status = if (config.university == "sheets") "base schedule / check source / $sync" else sync
-		return Snapshot(title, lessons, status, week.optString("parity"))
+		val bells = week.optJSONArray("bell_times")?.optJSONArray(date.dayOfWeek.value - 1)
+		val bell_times = if (bells == null) emptyList() else List(bells.length()) { bells.optString(it) }
+		return Snapshot(title, lessons, status, week.optString("parity"), bell_times)
 	} catch (_: Exception) {
 		return Snapshot(title, null, "Invalid cache; refresh")
 	}

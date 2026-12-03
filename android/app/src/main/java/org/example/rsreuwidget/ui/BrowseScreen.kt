@@ -63,7 +63,7 @@ internal fun MainActivity.render_browse_controls() {
 		})
 		state.target?.option?.let { option ->
 			val starred = saved.any { it.value == option.value }
-			content.addView(command(if (starred) tr(this, "★ Remove favorite", "★ Убрать из избранного", "★ Retirer des favoris") else tr(this, "☆ Add favorite", "☆ В избранное", "☆ Ajouter aux favoris")) { toggle_favorite(option) })
+			content.addView(favorite_icon(starred) { toggle_favorite(option) }, LinearLayout.LayoutParams(dp(44), dp(44)))
 		}
 	}
 	if (state.loading) content.addView(text(tr(this, "Loading list…", "Загрузка списка…", "Chargement de la liste…"), 12f, muted))
@@ -72,7 +72,7 @@ internal fun MainActivity.render_browse_controls() {
 		content.addView(text(schedule_retry_hint(this), 12f, muted))
 	}
 	if (catalog == null) {
-		if (!state.loading) content.addView(browse_field(tr(this, "[ Load list ]", "[ Загрузить список ]", "[ Charger ]")) { load_catalog(mode, true) })
+		if (!state.loading) content.addView(browse_field(tr(this, "Load list", "Загрузить список", "Charger")) { load_catalog(mode, true) })
 		return
 	}
 	if (state.loading) return
@@ -86,7 +86,7 @@ internal fun MainActivity.render_browse_controls() {
 		val all = BrowseOption("", tr(this, "All", "Все", "Tous"))
 		val selected = field.options.firstOrNull { it.value == state.filters[field.name] }?.label ?: all.label
 		content.addView(settings_label(label))
-		content.addView(browse_field("> $selected  ▾") {
+		content.addView(browse_field("▸ $selected  ▾") {
 			choose_browse_option(label, listOf(all) + field.options) { option ->
 				val filters = state.filters.toMutableMap()
 				for (later in catalog.filters.drop(index)) filters.remove(later.name)
@@ -104,7 +104,7 @@ internal fun MainActivity.render_browse_controls() {
 		BrowseMode.TEACHER -> tr(this, "Find teacher", "Найти преподавателя", "Trouver un enseignant")
 		BrowseMode.ROOM -> tr(this, "Find room", "Найти аудиторию", "Trouver une salle")
 	}
-	content.addView(browse_field("> ${state.target?.option?.label ?: label}  ▾") {
+	content.addView(browse_field("▸ ${state.target?.option?.label ?: label}  ▾") {
 		choose_browse_option(label, catalog.targets) { option ->
 			state.target = BrowseTarget(mode, option, state.filters.toMap())
 			render_schedule()

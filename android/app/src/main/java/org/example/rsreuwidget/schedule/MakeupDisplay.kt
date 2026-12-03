@@ -8,7 +8,7 @@ import org.example.rsreuwidget.settings.tr
 import org.json.JSONObject
 
 internal fun display_snapshot(context: Context, date: LocalDate): Snapshot {
-	val data = snapshot(context, date)
+	val data = snapshot(context, date).visible_classes(context)
 	val config = settings(context)
 	val week = preferences(context).getString(week_key(config, monday(date)), null)
 	val bells = week?.let { runCatching { JSONObject(it).optJSONArray("bell_times")?.optJSONArray(date.dayOfWeek.value - 1) }.getOrNull() }

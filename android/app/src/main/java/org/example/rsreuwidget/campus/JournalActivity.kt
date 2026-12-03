@@ -15,7 +15,6 @@ import android.widget.TextView
 import android.widget.Toast
 import org.example.rsreuwidget.settings.tr
 import org.example.rsreuwidget.themes.schedule_theme
-import org.example.rsreuwidget.ui.button_label
 
 private const val portal_host = "edu.rsreu.ru"
 private const val portal_home = "https://edu.rsreu.ru/"
@@ -54,7 +53,7 @@ class JournalActivity : Activity() {
 		val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
 		fun action(label: String, on_click: () -> Unit) {
 			val button = TextView(this).apply {
-				text = button_label(label)
+				text = label
 				textSize = 13f
 				setTextColor(palette.primary)
 				gravity = Gravity.CENTER

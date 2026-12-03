@@ -69,20 +69,12 @@ internal fun MainActivity.rule(top_margin: Int = 8) {
 
 
 
-internal fun button_label(value: String): String {
-	val label = value.trim()
-	val body = if (label.startsWith('[') && label.endsWith(']')) label.substring(1, label.length - 1).trim() else label
-	return "[ $body ]"
-}
-
-
-
-internal fun MainActivity.command(value: String, active: Boolean = false, plain: Boolean = false, action: () -> Unit): TextView = text(if (plain) value else button_label(value), 13f).apply {
+internal fun MainActivity.command(value: String, active: Boolean = false, plain: Boolean = false, action: () -> Unit): TextView = text(value, 13f).apply {
 	gravity = Gravity.CENTER
 	minHeight = dp(44)
 	setPadding(dp(2), dp(4), dp(2), dp(4))
 	if (active && plain) {
-		text = "> " + text
+		text = "▸ " + text
 		isSelected = true
 	}
 	background = null
@@ -120,9 +112,10 @@ internal fun MainActivity.header() {
 			}
 		}
 	}
-	if (palette.show_logo)
+	val show_logo = palette == ScheduleTheme.SHHWARE && org.example.rsreuwidget.settings.preferences(this).getBoolean("show_logo", true)
+	if (show_logo)
 		top.addView(logo, FrameLayout.LayoutParams(dp(44), dp(44), Gravity.END or Gravity.CENTER_VERTICAL))
-	val corner = if (settings_open) command("←", plain = true) { onBackPressed() }.apply {
+	val corner = if (settings_open) command("◂", plain = true) { onBackPressed() }.apply {
 		textSize = 24f
 		contentDescription = tr(this@header, "Back", "Назад", "Retour")
 	} else ImageView(this).apply {
@@ -139,7 +132,7 @@ internal fun MainActivity.header() {
 		top.addView(text(mode_label(), 16f).apply {
 			gravity = Gravity.CENTER
 			if (palette.system_font) setTypeface(display_font, Typeface.BOLD)
-		}, FrameLayout.LayoutParams(-1, -1).apply { marginStart = dp(44); marginEnd = dp(44) })
+		}, FrameLayout.LayoutParams(-1, -1).apply { marginStart = dp(44); marginEnd = if (show_logo) dp(44) else 0 })
 	}
 	if (!settings_open) section_gap(8)
 	content.addView(top, LinearLayout.LayoutParams(-1, dp(44)))
@@ -155,7 +148,9 @@ internal fun MainActivity.header() {
 		cat.set_active(foreground)
 	}
 	if (!settings_open && !show_cat) section_gap(4)
-	rule(if (show_cat) 0 else 8)
+	if (show_cat && cat.is_dino()) {
+		content.addView(View(this).apply { setBackgroundColor(0xFF808080.toInt()) }, LinearLayout.LayoutParams(-1, dp(1).coerceAtLeast(1)).apply { bottomMargin = dp(8) })
+	} else rule(if (show_cat) 0 else 8)
 	if (!settings_open && campus.page != CampusPage.LIBRARY) section_gap(8)
 }
 
@@ -208,7 +203,7 @@ internal fun MainActivity.choice_row(items: List<String>, selected: Int, on_sele
 		buttons.forEachIndexed { position, button ->
 			val active = position == index
 			button.isSelected = active
-			button.text = (if (active) "> " else "  ") + items[position]
+			button.text = (if (active) "▸ " else "  ") + items[position]
 			button.background = null
 			button.setTextColor(palette.primary)
 		}
@@ -246,7 +241,7 @@ internal fun MainActivity.settings_input(value: String, outlined: Boolean = true
 
 
 
-internal fun MainActivity.dropdown_field(label: String): TextView = text("> $label  ▾", 15f).apply {
+internal fun MainActivity.dropdown_field(label: String): TextView = text("▸ $label  ▾", 15f).apply {
 	minHeight = dp(44)
 	gravity = Gravity.CENTER_VERTICAL
 	setPadding(dp(10), 0, dp(10), 0)
@@ -264,7 +259,7 @@ internal fun MainActivity.dropdown(items: List<String>, initial: Int, fonts: Boo
 		val adapter = object : ArrayAdapter<String>(this, android.R.layout.simple_list_item_1, items) {
 			override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
 				val active = position == selected
-				return text((if (active) "> " else "  ") + items[position], 15f,
+				return text((if (active) "▸ " else "  ") + items[position], 15f,
 					palette.primary).apply {
 					gravity = Gravity.CENTER_VERTICAL
 					minHeight = dp(44)
@@ -276,7 +271,7 @@ internal fun MainActivity.dropdown(items: List<String>, initial: Int, fonts: Boo
 		}
 		fun select(position: Int) {
 			selected = position
-			field.text = "> ${items[selected]}  ▾"
+			field.text = "▸ ${items[selected]}  ▾"
 			on_select(position)
 		}
 		if (scroll_dialog) {

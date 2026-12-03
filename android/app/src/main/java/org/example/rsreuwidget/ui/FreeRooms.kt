@@ -34,7 +34,7 @@ internal fun MainActivity.find_free_rooms(catalog: BrowseCatalog, filters: Map<S
 	}
 	val heading = row()
 	cell(heading, text(tr(this, "Free rooms · $date", "Свободные аудитории · $date", "Salles libres · $date"), 15f), 5f)
-	cell(heading, command("×", plain = true) { dialog.dismiss() })
+	cell(heading, close_icon { dialog.dismiss() })
 	panel.addView(heading)
 	val start_input = settings_input(if (date == today()) moscow_time().withSecond(0).withNano(0).toString() else "09:00")
 	val end_input = settings_input("18:00")

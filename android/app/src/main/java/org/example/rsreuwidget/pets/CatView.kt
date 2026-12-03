@@ -24,6 +24,16 @@ class CatView(context: Context) : View(context) {
 	private val motion = CatMotion()
 	private val softpaw_sheet by lazy { BitmapFactory.decodeResource(resources, R.drawable.cat_softpaw) }
 	private var softpaw = false
+	private val dino = DinoRunner()
+	private var dino_color = android.graphics.Color.WHITE
+	internal fun is_dino() = variant == 16
+	fun shake() {
+		if (active && !is_dino()) {
+			heart_jump = null
+			motion.panic()
+			invalidate()
+		}
+	}
 	private var softpaw_sound = false
 	private var variant = 0
 	private var extra_pet: ExtraPet? = null
@@ -70,7 +80,10 @@ class CatView(context: Context) : View(context) {
 
 
 	fun set_softpaw(value: Boolean) {
-		val choice = resolved_cat_choice(cat_choice(context), value)
+		val saved = cat_choice(context)
+		val theme = org.example.rsreuwidget.themes.schedule_theme(context)
+		dino_color = theme.primary
+		val choice = if (saved == 0 && theme.name == "DESERT") 16 else resolved_cat_choice(saved, value)
 		softpaw_sound = value
 		softpaw = choice == 7
 		if (variant != choice) {
@@ -103,6 +116,7 @@ class CatView(context: Context) : View(context) {
 		active = value
 		last_frame = 0L
 		if (!value) {
+			motion.calm()
 			stop_sound()
 			motion.stop_meow()
 			motion.cancel_reaction()
@@ -124,6 +138,7 @@ class CatView(context: Context) : View(context) {
 
 	private fun play_meow() {
 		if (!active || released) return
+		if (variant == 16) { dino.tap(); invalidate(); return }
 		if (!is_cat()) {
 			if (motion.reaction_age != null) return
 			heart_jump = null
@@ -181,7 +196,7 @@ class CatView(context: Context) : View(context) {
 
 
 
-	internal fun is_cat(): Boolean = extra_pet?.cat ?: true
+	internal fun is_cat(): Boolean = variant != 16 && (extra_pet?.cat ?: true)
 
 
 
@@ -252,8 +267,18 @@ class CatView(context: Context) : View(context) {
 
 
 	override fun onTouchEvent(event: MotionEvent): Boolean {
+		if (variant == 16) {
+			when (event.actionMasked) {
+				MotionEvent.ACTION_DOWN -> {
+					parent?.requestDisallowInterceptTouchEvent(true)
+					play_meow()
+				}
+				MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> parent?.requestDisallowInterceptTouchEvent(false)
+			}
+			return true
+		}
 		// Keep the empty part of the strip available for scrolling.
-		if (event.actionMasked == MotionEvent.ACTION_DOWN && !target.contains(event.x, event.y)) return false
+		if (variant != 16 && event.actionMasked == MotionEvent.ACTION_DOWN && !target.contains(event.x, event.y)) return false
 		return super.onTouchEvent(event)
 	}
 
@@ -385,6 +410,7 @@ class CatView(context: Context) : View(context) {
 		val running = active && isShown && windowVisibility == VISIBLE && !released
 		val elapsed = if (running && last_frame != 0L) (now - last_frame).coerceIn(0L, 80L) else 0L
 		last_frame = if (running) now else 0L
+		if (variant == 16) { dino.draw(canvas,width.toFloat(),height.toFloat(),elapsed,dino_color,density); if (running) postInvalidateOnAnimation(); return }
 		val pet = extra_pet
 		if (pet != null) {
 			val limit = (width - extra_size()).coerceAtLeast(0f)

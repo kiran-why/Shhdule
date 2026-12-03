@@ -18,6 +18,7 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Bundle
 import android.view.MotionEvent
+import android.view.View
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -57,15 +58,30 @@ class MainActivity : Activity() {
 	internal lateinit var content: LinearLayout
 	internal lateinit var scroll: ScrollView
 	internal lateinit var cat: CatView
+	internal lateinit var desert_cactus: org.example.rsreuwidget.themes.DesertCactus
 	internal lateinit var heart_flight: HeartFlightView
 	internal var foreground = false
 	internal val campus by lazy { CampusState(this) }
 	internal var finished_expanded = false
 	internal var export_payload: String? = null
+	private val shake_sensor by lazy { getSystemService(android.content.Context.SENSOR_SERVICE) as android.hardware.SensorManager }
+	private var last_shake = 0L
+	private val shake_listener = object : android.hardware.SensorEventListener {
+		override fun onAccuracyChanged(sensor: android.hardware.Sensor?, accuracy: Int) {}
+		override fun onSensorChanged(event: android.hardware.SensorEvent) {
+			val v = event.values; val now = android.os.SystemClock.uptimeMillis()
+			if (v.size >= 3 && v[0]*v[0]+v[1]*v[1]+v[2]*v[2] > 324f && now-last_shake > 1000L) { last_shake = now; cat.shake() }
+		}
+	}
 	private val clock = Handler(Looper.getMainLooper())
 	private val tick = object : Runnable {
 		override fun run() {
 			if (!foreground) return
+			if (!settings_open && terminal_screen == null && schedule_theme(this@MainActivity) != palette) {
+				apply_palette()
+				render_schedule()
+				render_widgets(this@MainActivity)
+			}
 			if (hasWindowFocus() && !settings_open && !makeups_open && !tasks_open && campus.page == null && terminal_screen == null && !heart_flight.busy) {
 				val y = scroll.scrollY
 				render_schedule()
@@ -76,6 +92,7 @@ class MainActivity : Activity() {
 	}
 	internal var selected_date = today()
 	internal var settings_open = false
+	internal var settings_commit: (() -> Unit)? = null
 	internal var makeups_open = false
 	internal var tasks_open = false
 	internal var browse_mode: BrowseMode? = null
@@ -112,6 +129,7 @@ class MainActivity : Activity() {
 		if (tasks_open) makeups_open = false
 		campus.page = savedInstanceState?.getString("campus_page")?.let { name -> CampusPage.values().firstOrNull { it.name == name } }
 		campus.pending_download = savedInstanceState?.getString("campus_download")
+		campus.pending_source = savedInstanceState?.getString("campus_download_source")
 		migrate_theme(this)
 		interface_font = fonts.load(fonts.saved())
 		palette = schedule_theme(this)
@@ -133,15 +151,17 @@ class MainActivity : Activity() {
 			}
 		}
 		cat = CatView(this)
+		desert_cactus = org.example.rsreuwidget.themes.DesertCactus(this).apply { visibility = View.GONE }
 		heart_flight = HeartFlightView(this)
 		root = FrameLayout(this).apply {
 			addView(scroll, FrameLayout.LayoutParams(-1, -1))
+			addView(desert_cactus, FrameLayout.LayoutParams(-1, -1))
 			addView(heart_flight, FrameLayout.LayoutParams(-1, -1))
 		}
 		setContentView(root)
 		apply_palette()
 		scroll.requestApplyInsets()
-		if (campus.page != null && settings(this).university == "rsreu") render_schedule()
+		if (campus.page != null && (settings(this).university == "rsreu" || campus.page == CampusPage.GAMES)) render_schedule()
 		else if (!tasks_open && (settings(this).group.isBlank() || (widget_date == null && launch_screen(this) == 3))) render_settings() else {
 			render_schedule()
 			if (widget_date == null && !makeups_open && !tasks_open && settings(this).university == "rsreu") when (launch_screen(this)) {
@@ -166,6 +186,7 @@ class MainActivity : Activity() {
 		outState.putString("export_payload", export_payload)
 		outState.putString("campus_page", campus.page?.name)
 		outState.putString("campus_download", campus.pending_download)
+		outState.putString("campus_download_source", campus.pending_source)
 		super.onSaveInstanceState(outState)
 	}
 
@@ -174,6 +195,8 @@ class MainActivity : Activity() {
 	override fun onStart() {
 		super.onStart()
 		foreground = true
+		shake_sensor.getDefaultSensor(android.hardware.Sensor.TYPE_ACCELEROMETER)?.let { shake_sensor.registerListener(shake_listener,it,android.hardware.SensorManager.SENSOR_DELAY_UI) }
+		if (!settings_open && terminal_screen == null) apply_palette()
 		check_for_updates(false)
 		clock.removeCallbacks(tick)
 		clock.postDelayed(tick, 60000L)
@@ -186,7 +209,9 @@ class MainActivity : Activity() {
 
 
 	override fun onStop() {
+		if (settings_open) settings_commit?.invoke()
 		foreground = false
+		shake_sensor.unregisterListener(shake_listener)
 		clock.removeCallbacks(tick)
 		heart_flight.cancel()
 		cat.set_active(false)
@@ -266,6 +291,8 @@ class MainActivity : Activity() {
 		if (terminal_screen != null) {
 			if (terminal_screen?.stop_matrix() != true) close_terminal()
 		} else if (settings_open) {
+			settings_commit?.invoke()
+			settings_commit = null
 			settings_open = false
 			render_schedule()
 		} else if (campus.page != null || makeups_open || tasks_open || browse_mode != null) {

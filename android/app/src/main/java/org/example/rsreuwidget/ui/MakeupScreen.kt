@@ -5,6 +5,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.Toast
 import org.example.rsreuwidget.MainActivity
+import org.example.rsreuwidget.R
 import org.example.rsreuwidget.schedule.MakeupPattern
 import org.example.rsreuwidget.schedule.MakeupSlot
 import org.example.rsreuwidget.schedule.MakeupSubject
@@ -118,8 +119,8 @@ internal fun MainActivity.render_makeups() {
 			if (slot.room.isNotBlank()) content.addView(text("${tr(this, "Room", "Аудитория", "Salle")}: ${slot.room}", 13f, muted))
 			val actions = row()
 			cell(actions, command(tr(this, "Add", "Добавить", "Ajouter")) { edit_makeup_slot(subjects, subject, null) })
-			cell(actions, command(tr(this, "Edit", "Изменить", "Modifier")) { edit_makeup_slot(subjects, subject, slot) })
-			cell(actions, command(tr(this, "Delete", "Удалить", "Supprimer")) {
+			actions.addView(subject_icon(org.example.rsreuwidget.R.drawable.makeup_edit, tr(this, "Edit", "Изменить", "Modifier")) { edit_makeup_slot(subjects, subject, slot) })
+			actions.addView(subject_icon(org.example.rsreuwidget.R.drawable.makeup_delete, tr(this, "Delete", "Удалить", "Supprimer")) {
 				confirm_makeup_delete(tr(this, "Delete this session?", "Удалить эту отработку?", "Supprimer ce rattrapage ?")) {
 					update_makeups(subjects.map { if (it.id == subject.id) it.copy(slots = it.slots.filterNot { entry -> entry.id == slot.id }) else it })
 				}
@@ -141,8 +142,41 @@ internal fun MainActivity.subject_icon(resource: Int, label: String, action: () 
 	contentDescription = label
 	setPadding(dp(11), dp(11), dp(11), dp(11))
 	scaleType = ImageView.ScaleType.FIT_CENTER
-	layoutParams = LinearLayout.LayoutParams(dp(44), dp(44))
+	layoutParams = LinearLayout.LayoutParams(dp(44), dp(44)).apply { gravity = android.view.Gravity.CENTER_VERTICAL }
 	defaultFocusHighlightEnabled = false
 	isFocusable = true
 	setOnClickListener { action() }
 }
+
+
+
+internal fun MainActivity.close_icon(action: () -> Unit) =
+	subject_icon(R.drawable.makeup_delete, tr(this, "Close", "Закрыть", "Fermer"), action)
+
+
+
+internal fun MainActivity.overflow_action(actions: List<Pair<String, () -> Unit>>, favorite: Pair<Boolean, () -> Unit>? = null): ImageView =
+	subject_icon(R.drawable.action_overflow, tr(this, "More actions", "Другие действия", "Autres actions")) {
+		val (dialog, panel) = makeup_dialog(tr(this, "More actions", "Другие действия", "Autres actions"))
+		for ((label, action) in actions) panel.addView(command(label) { dialog.dismiss(); action() }.apply {
+			gravity = android.view.Gravity.START or android.view.Gravity.CENTER_VERTICAL
+		})
+		favorite?.let { (selected, toggle) ->
+			val item = command(tr(this, "Favorites", "Избранное", "Favoris")) { dialog.dismiss(); toggle() }
+			val star = getDrawable(if (selected) R.drawable.favorite_small_filled else R.drawable.favorite_small)?.mutate()
+			star?.setTint(palette.primary)
+			star?.setBounds(0, 0, dp(20), dp(20))
+			item.setCompoundDrawablesRelative(null, null, star, null)
+			item.gravity = android.view.Gravity.START or android.view.Gravity.CENTER_VERTICAL
+			item.isSelected = selected
+			panel.addView(item)
+		}
+		show_makeup_dialog(dialog, panel)
+	}
+
+
+
+internal fun MainActivity.favorite_icon(selected: Boolean, action: () -> Unit): ImageView =
+	subject_icon(if (selected) R.drawable.favorite_small_filled else R.drawable.favorite_small,
+		if (selected) tr(this, "Remove favorite", "Убрать из избранного", "Retirer des favoris")
+		else tr(this, "Add favorite", "В избранное", "Ajouter aux favoris"), action)

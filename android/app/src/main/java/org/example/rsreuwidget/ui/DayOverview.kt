@@ -1,5 +1,7 @@
 package org.example.rsreuwidget.ui
 
+import org.example.rsreuwidget.schedule.visible_classes
+
 import android.app.Dialog
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
@@ -24,8 +26,8 @@ internal fun MainActivity.show_day_overview() {
 	val mode = browse_mode
 	val target = mode?.let { browse_states.getValue(it).target }
 	val data = when {
-		mode == null -> snapshot(this, selected_date)
-		target != null -> read_browse_week(this, target, selected_date)
+		mode == null -> snapshot(this, selected_date).visible_classes(this)
+		target != null -> read_browse_week(this, target, selected_date).visible_classes(this)
 		else -> Snapshot("", null, "")
 	}
 	val dialog = Dialog(this)
@@ -37,7 +39,7 @@ internal fun MainActivity.show_day_overview() {
 	}
 	val heading = row()
 	heading.addView(text(tr(this, "Day overview", "Сводка дня", "Résumé de la journée"), 18f), LinearLayout.LayoutParams(0, -2, 1f))
-	heading.addView(command("×", plain = true) { dialog.dismiss() }, LinearLayout.LayoutParams(dp(44), dp(44)))
+	heading.addView(close_icon { dialog.dismiss() }, LinearLayout.LayoutParams(dp(44), dp(44)))
 	panel.addView(heading)
 	panel.addView(text(selected_date.toString(), 13f, muted))
 	val lessons = data.lessons

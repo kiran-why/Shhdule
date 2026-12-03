@@ -9,10 +9,15 @@ import org.example.rsreuwidget.library.Material
 import org.example.rsreuwidget.library.MaterialSubject
 import org.example.rsreuwidget.library.read_materials
 
-internal enum class CampusPage { CONTACTS, LIBRARY, ATTESTATION, QA, MAP }
+internal enum class CampusPage { CONTACTS, LIBRARY, ATTESTATION, QA, MAP, GAMES }
 
 internal fun campus_page_enabled(context: Context, page: CampusPage): Boolean =
 	org.example.rsreuwidget.settings.preferences(context).getBoolean("menu_${page.name.lowercase(java.util.Locale.ROOT)}", page == CampusPage.QA)
+
+
+
+internal fun menu_section_enabled(context: Context, section: String): Boolean =
+	org.example.rsreuwidget.settings.preferences(context).getBoolean("menu_$section", true)
 
 
 
@@ -35,5 +40,10 @@ internal class CampusState(context: Context) {
 	var journal_tab = 0
 	val attestation = org.example.rsreuwidget.journal.AttestationState(context)
 	var downloading = false
+	var library_filters_open = false
+	var library_author: String? = null
+	var library_subject: MaterialSubject? = null
+	var library_kind: org.example.rsreuwidget.library.MaterialKind? = null
+	var pending_source: String? = null
 	var pending_download: String? = null
 }

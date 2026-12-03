@@ -13,7 +13,7 @@ import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 
 internal data class Material(val title: String, val url: String, val department: String, val source_url: String = "")
-internal data class SavedMaterial(val title: String, val uri: String)
+internal data class SavedMaterial(val title: String, val uri: String, val source: String = "")
 internal data class MaterialSource(val name: String, val url: String, val catalog_if_empty: Boolean = false)
 private const val math_students = "https://rsreu.ru/faculties/faitu/kafedri/vm/menu-1193"
 private const val radio_students = "https://rsreu.ru/faculties/frt/kafedri/tor/menu-384"
@@ -283,7 +283,7 @@ internal fun read_saved_materials(context: Context): List<SavedMaterial> = runCa
 	val data = JSONArray(context.getSharedPreferences("campus", Context.MODE_PRIVATE).getString("saved_materials", "[]"))
 	List(data.length()) { index ->
 		val item = data.getJSONObject(index)
-		SavedMaterial(item.getString("title"), item.getString("uri"))
+		SavedMaterial(item.getString("title"), item.getString("uri"), item.optString("source"))
 	}
 }.getOrDefault(emptyList())
 
@@ -291,21 +291,22 @@ internal fun read_saved_materials(context: Context): List<SavedMaterial> = runCa
 
 private fun store_saved_materials(context: Context, items: List<SavedMaterial>) {
 	val data = JSONArray()
-	for (item in items) data.put(JSONObject().put("title", item.title).put("uri", item.uri))
+	for (item in items) data.put(JSONObject().put("title", item.title).put("uri", item.uri).put("source", item.source))
 	context.getSharedPreferences("campus", Context.MODE_PRIVATE).edit().putString("saved_materials", data.toString()).apply()
 }
 
 
 
-internal fun remember_saved_material(context: Context, uri: Uri): Boolean {
+internal fun remember_saved_material(context: Context, uri: Uri, source: String = ""): Boolean {
 	val resolver = context.contentResolver
 	return runCatching {
 		resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
 		val title = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
 			if (cursor.moveToFirst()) cursor.getString(0) else null
 		} ?: "PDF"
-		val item = SavedMaterial(title, uri.toString())
-		store_saved_materials(context, (read_saved_materials(context) + item).distinctBy { it.uri })
+		val previous = read_saved_materials(context)
+		val item = SavedMaterial(title, uri.toString(), source.ifBlank { previous.find { it.uri == uri.toString() }?.source.orEmpty() })
+		store_saved_materials(context, previous.filterNot { it.uri == item.uri } + item)
 	}.isSuccess
 }
 

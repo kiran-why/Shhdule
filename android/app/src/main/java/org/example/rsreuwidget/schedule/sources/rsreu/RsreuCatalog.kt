@@ -115,7 +115,9 @@ internal fun read_browse_week(context: Context, target: BrowseTarget, date: Loca
 				item.getString("rooms"), item.getString("teachers"), groups = item.optString("groups"),
 				teacher_links = read_links(item, "teacher_links"), room_links = read_links(item, "room_links"))
 		}
-		Snapshot(target.option.label, lessons, "SYNCED ${json.getString("updated")} MSK", json.optString("parity"))
+		val bells = json.optJSONArray("bell_times")?.optJSONArray(date.dayOfWeek.value - 1)
+		val bell_times = if (bells == null) emptyList() else List(bells.length()) { bells.optString(it) }
+		Snapshot(target.option.label, lessons, "SYNCED ${json.getString("updated")} MSK", json.optString("parity"), bell_times)
 	} catch (_: Exception) {
 		Snapshot(target.option.label, null, "Invalid cache; refresh")
 	}
@@ -137,7 +139,9 @@ internal fun refresh_browse_week(context: Context, target: BrowseTarget, date: L
 		}
 		days.put(lessons)
 	}
-	val json = JSONObject().put("days", days).put("parity", parsed.parity)
+	val bells = JSONArray()
+	for (day in parsed.bell_times) bells.put(JSONArray(day))
+	val json = JSONObject().put("days", days).put("parity", parsed.parity).put("bell_times", bells)
 		.put("updated", "${today()} ${moscow_time().withSecond(0).withNano(0)}")
 		.put("saved", System.currentTimeMillis())
 	val prefs = browse_cache(context)

@@ -39,10 +39,7 @@ internal fun MainActivity.makeup_dialog(title: String): Pair<Dialog, LinearLayou
 	}
 	val heading = row()
 	heading.addView(text(title, 16f), LinearLayout.LayoutParams(0, -2, 1f))
-	heading.addView(command("×", plain = true) { dialog.dismiss() }.apply {
-		textSize = 25f
-		contentDescription = tr(this@makeup_dialog, "Close", "Закрыть", "Fermer")
-	}, LinearLayout.LayoutParams(dp(44), dp(44)))
+	heading.addView(close_icon { dialog.dismiss() }, LinearLayout.LayoutParams(dp(44), dp(44)))
 	panel.addView(heading)
 	val scroller = ScrollView(this).apply { addView(panel) }
 	dialog.setContentView(scroller)
