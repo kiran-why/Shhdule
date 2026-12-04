@@ -19,6 +19,10 @@ internal class CatMotion(private val random: Random = Random.Default) {
 	private var duration = 4500L
 	private var destination = 0f
 	private var positioned = false
+	private var walk_cycle_duration = 840L
+	private var lick_cycle_duration = 900L
+	private var stretch_duration = 1820L
+	private var walk_stop_at: Long? = null
 	var reaction_age: Long? = null
 		private set
 	private var reaction_duration = 0L
@@ -48,10 +52,20 @@ internal class CatMotion(private val random: Random = Random.Default) {
 
 
 
+	fun set_animation_timing(walk_cycle: Long, lick_cycle: Long, stretch: Long) {
+		walk_cycle_duration = walk_cycle.coerceAtLeast(1L)
+		lick_cycle_duration = lick_cycle.coerceAtLeast(1L)
+		stretch_duration = stretch.coerceAtLeast(1L)
+		walk_stop_at?.let { walk_stop_at = ((state_age / walk_cycle_duration) + 1L) * walk_cycle_duration }
+	}
+
+
+
 	private fun set_state(value: State, length: Long) {
 		state = value
 		state_age = 0L
 		duration = length
+		walk_stop_at = null
 	}
 
 
@@ -69,9 +83,9 @@ internal class CatMotion(private val random: Random = Random.Default) {
 			choice < 40 -> set_state(State.IDLE, random.nextLong(4500L, 10001L))
 			choice < 60 -> set_state(State.LAY, random.nextLong(12000L, 20001L))
 			choice < 75 -> set_state(State.SLEEP, random.nextLong(25000L, 45001L))
-			choice < 80 -> set_state(State.LICK_ONE, random.nextLong(2500L, 5001L))
-			choice < 85 -> set_state(State.LICK_TWO, random.nextLong(2500L, 5001L))
-			else -> set_state(State.STRETCH, 2300L)
+			choice < 80 -> set_state(State.LICK_ONE, lick_cycle_duration * random.nextLong(3L, 6L))
+			choice < 85 -> set_state(State.LICK_TWO, lick_cycle_duration * random.nextLong(3L, 6L))
+			else -> set_state(State.STRETCH, stretch_duration)
 		}
 	}
 
@@ -161,12 +175,17 @@ internal class CatMotion(private val random: Random = Random.Default) {
 
 		state_age += elapsed
 		if (state == State.WALK) {
+			val stop_at = walk_stop_at
+			if (stop_at != null) {
+				if (state_age >= stop_at) choose_action()
+				return
+			}
 			destination = destination.coerceIn(left, right)
 			val distance = destination - position
 			val step = speed * elapsed / 1000f
 			if (abs(distance) <= step) {
 				position = destination
-				choose_action()
+				walk_stop_at = ((state_age / walk_cycle_duration) + 1L) * walk_cycle_duration
 			} else {
 				direction = if (distance > 0f) 1 else -1
 				position += direction * step

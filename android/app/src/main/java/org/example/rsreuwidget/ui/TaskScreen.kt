@@ -122,7 +122,7 @@ private fun MainActivity.edit_task(tasks: List<PersonalTask>, task: PersonalTask
 				date = candidate.date
 				due_time = candidate.time.toString()
 				due_lesson = label
-				date_field.text = "${deadline_label()}  ▾"
+				date_field.text = action_label("${deadline_label()}  ▾")
 				picker.dismiss()
 			})
 		}
@@ -155,7 +155,7 @@ private fun MainActivity.edit_task(tasks: List<PersonalTask>, task: PersonalTask
 				date = chosen_date
 				due_time = ""
 				due_lesson = ""
-				date_field.text = "${deadline_label()}  ▾"
+				date_field.text = action_label("${deadline_label()}  ▾")
 			}
 		})
 		show_makeup_dialog(picker, choices)
@@ -189,7 +189,21 @@ internal fun MainActivity.render_tasks() {
 	section_gap(12)
 	if (tasks.isEmpty()) content.addView(text(tr(this, "Nothing planned yet.", "Пока ничего не запланировано.", "Rien de prévu pour le moment."), 14f, muted))
 	for (task in tasks.sortedWith(compareBy<PersonalTask> { it.done }.thenBy { it.date }.thenBy { it.due_time.ifBlank { "23:59" } })) {
-		content.addView(text((if (task.done) "✓ " else "□ ") + task.title, 16f, if (task.done) muted else palette.primary))
+		val actions = row()
+		cell(actions, text(task.title, 16f, if (task.done) muted else palette.primary))
+
+		actions.addView(subject_icon(org.example.rsreuwidget.R.drawable.task_check,
+			if (task.done) tr(this, "Reopen", "Вернуть", "Rouvrir") else tr(this, "Done", "Готово", "Terminé")) {
+			update_tasks(tasks.map { if (it.id == task.id) it.copy(done = !it.done) else it })
+		}.apply { if (task.done) setColorFilter(palette.primary) })
+		actions.addView(overflow_action(listOf(
+			tr(this, "Edit", "Изменить", "Modifier") to { edit_task(tasks, task); Unit },
+			tr(this, "Delete", "Удалить", "Supprimer") to {
+				confirm_makeup_delete(tr(this, "Delete task?", "Удалить задачу?", "Supprimer la tâche ?")) { update_tasks(tasks.filterNot { it.id == task.id }) }
+				Unit
+			}
+		)))
+		content.addView(actions)
 		val status = when {
 			task.done -> tr(this, "Done", "Выполнено", "Terminé")
 			(task.date < today() || task.date == today() && task.due_time.isNotBlank() && task.due_time <= org.example.rsreuwidget.schedule.moscow_time().toString().take(5)) -> tr(this, "Overdue", "Просрочено", "En retard")
@@ -198,16 +212,6 @@ internal fun MainActivity.render_tasks() {
 		}
 		content.addView(text(listOf("$status · ${task.date}", task.due_time, task.due_lesson).filter { it.isNotBlank() }.joinToString(" · "), 12f, muted))
 		if (task.details.isNotBlank()) content.addView(text(task.details, 13f))
-		val actions = row()
-		cell(actions, text("", 12f))
-		actions.addView(subject_icon(org.example.rsreuwidget.R.drawable.makeup_edit, tr(this, "Edit", "Изменить", "Modifier")) { edit_task(tasks, task) })
-		actions.addView(subject_icon(org.example.rsreuwidget.R.drawable.makeup_delete, tr(this, "Delete", "Удалить", "Supprimer")) {
-			confirm_makeup_delete(tr(this, "Delete task?", "Удалить задачу?", "Supprimer la tâche ?")) { update_tasks(tasks.filterNot { it.id == task.id }) }
-		})
-		actions.addView(overflow_action(listOf((if (task.done) tr(this, "Reopen", "Вернуть", "Rouvrir") else tr(this, "Done", "Готово", "Terminé")) to {
-			update_tasks(tasks.map { if (it.id == task.id) it.copy(done = !it.done) else it }); Unit
-		})))
-		content.addView(actions)
 		rule()
 	}
 }

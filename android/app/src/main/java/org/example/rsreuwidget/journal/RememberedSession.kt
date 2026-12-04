@@ -15,7 +15,36 @@ internal class RememberedSession(context: Context) {
 	private val store = context.getSharedPreferences("journal_session", Context.MODE_PRIVATE)
 	private val alias = "shhdule_journal_session_v1"
 
-	fun exists(): Boolean = store.contains("session")
+	fun exists(): Boolean = store.contains("session") || store.contains("credentials")
+
+
+
+	fun save_credentials(login: String, password: String): Boolean = runCatching {
+		val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+		cipher.init(Cipher.ENCRYPT_MODE, key(true) ?: error("Keystore unavailable"))
+		val data = cipher.doFinal(org.json.JSONArray().put(login).put(password).toString().toByteArray(Charsets.UTF_8))
+		store.edit().putString("credentials", Base64.encodeToString(data, Base64.NO_WRAP))
+			.putString("credentials_iv", Base64.encodeToString(cipher.iv, Base64.NO_WRAP)).commit()
+	}.getOrDefault(false)
+
+
+
+	fun credentials(): Pair<String, String>? {
+		if (!store.contains("credentials")) return null
+		return runCatching {
+			val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+			cipher.init(Cipher.DECRYPT_MODE, key(false) ?: error("Missing key"), GCMParameterSpec(128, Base64.decode(store.getString("credentials_iv", ""), Base64.NO_WRAP)))
+			val data = cipher.doFinal(Base64.decode(store.getString("credentials", ""), Base64.NO_WRAP))
+			val values = org.json.JSONArray(data.toString(Charsets.UTF_8))
+			values.getString(0) to values.getString(1)
+		}.getOrNull()
+	}
+
+
+
+	fun clear_cookie() {
+		store.edit().remove("session").remove("iv").remove("expires").commit()
+	}
 
 
 
@@ -45,7 +74,7 @@ internal class RememberedSession(context: Context) {
 
 
 	fun read(): HttpCookie? {
-		if (!exists()) return null
+		if (!store.contains("session")) return null
 		val result = runCatching {
 			val remaining = (store.getLong("expires", 0) - System.currentTimeMillis()) / 1000
 			require(remaining > 0)
@@ -54,7 +83,7 @@ internal class RememberedSession(context: Context) {
 			val value = cipher.doFinal(Base64.decode(store.getString("session", ""), Base64.NO_WRAP)).toString(Charsets.UTF_8)
 			HttpCookie("PHPSESSID", value).apply { path = "/"; secure = true; isHttpOnly = true; maxAge = remaining; version = 0 }
 		}.getOrNull()
-		if (result == null) clear()
+		if (result == null) clear_cookie()
 		return result
 	}
 

@@ -28,8 +28,9 @@ class CatView(context: Context) : View(context) {
 	private var dino_color = android.graphics.Color.WHITE
 	internal fun is_dino() = variant == 16
 	fun shake() {
-		if (active && !is_dino()) {
+		if (active && !is_dino() && !tux_throwing) {
 			heart_jump = null
+			heart_seek_x = null
 			motion.panic()
 			invalidate()
 		}
@@ -39,6 +40,13 @@ class CatView(context: Context) : View(context) {
 	private var extra_pet: ExtraPet? = null
 	private var extra_sheets = emptyMap<String, Bitmap>()
 	private var extra_idle_height = 32
+	private var extra_visible_bottom = 32
+	private var tux_taps = 0
+	private var tux_throwing = false
+	private var book_sheet: Bitmap? = null
+	private val throw_frames = intArrayOf(1, 6, 10, 11, 15)
+	private val throw_frame_delay = 65L
+	private var book_flight: TuxBookFlight? = null
 	private var extra_head = PointF(0.5f, 0.4f)
 	private var variant_sheets = emptyMap<String, Bitmap>()
 	private var softpaw_head = PointF(20f, 23f)
@@ -69,6 +77,7 @@ class CatView(context: Context) : View(context) {
 	private var released = false
 	private var last_frame = 0L
 	private var heart_jump: Float? = null
+	private var heart_seek_x: Float? = null
 
 	init {
 		isClickable = true
@@ -87,24 +96,37 @@ class CatView(context: Context) : View(context) {
 		softpaw_sound = value
 		softpaw = choice == 7
 		if (variant != choice) {
+			cancel_book_throw()
+			tux_taps = 0
 			variant = choice
 			extra_pet = extra_pets.firstOrNull { it.id == choice }
-			extra_sheets = extra_pet?.let { pet -> listOf("idle", "walk", "rest", "jump", "fall", "slide", "attack", "hurt").mapNotNull { action ->
+			extra_sheets = extra_pet?.let { pet -> listOf("idle", "walk", "rest", "jump", "fall", "slide", "attack", "hurt", "displeased", "throw_book").mapNotNull { action ->
 				pet.load(context, action)?.let { action to it }
 			}.toMap() }.orEmpty()
 			if (extra_sheets["idle"] == null) extra_pet = null
+			book_sheet = if (extra_pet?.key == "comrade_tux") load_book_sheet("book_flight", 120) else null
 			extra_idle_height = extra_pet?.let { pet ->
 				val sheet = extra_sheets.getValue("idle")
 				val pixels = IntArray(sheet.width * sheet.height)
 				sheet.getPixels(pixels, 0, sheet.width, 0, 0, sheet.width, sheet.height)
+				extra_visible_bottom = ((0 until pet.cell).lastOrNull { y ->
+					(0 until pet.cell.coerceAtMost(sheet.width)).any { x -> pixels[y * sheet.width + x] ushr 24 != 0 }
+				}?.plus(1) ?: pet.cell).coerceAtLeast(1)
 				(0 until pet.cell).count { y -> (0 until sheet.width).any { x -> pixels[y * sheet.width + x] ushr 24 != 0 } }.coerceAtLeast(1)
 			} ?: 32
+			if (extra_pet == null) extra_visible_bottom = 32
 			motion.stop_meow()
 			motion.cancel_reaction()
 			variant_sheets = if (choice in 1..6) listOf("idle", "walk", "meow", "laying", "sleep_two", "licking_one", "licking_two", "stretch").associateWith { name ->
 				context.assets.open("pets/cat_${choice}_${name}.png").use { BitmapFactory.decodeStream(it) }
 			} else emptyMap()
 		}
+		val pet = extra_pet
+		val walk_sheet = extra_sheets["walk"]
+		val walk_cycle = if (pet != null && walk_sheet != null)
+			(walk_sheet.width / pet.cell) * pet.delay
+		else if (softpaw) 660L else 840L
+		motion.set_animation_timing(walk_cycle, if (softpaw) 960L else 900L, if (softpaw) 1920L else 1820L)
 		contentDescription = if (is_cat()) tr(context, "Cat. Tap to meow", "Кот. Нажмите, чтобы мяукнул", "Chat. Touchez pour le faire miauler")
 			else tr(context, "Pet. Tap to interact", "Питомец. Нажмите для взаимодействия", "Compagnon. Touchez pour interagir")
 		invalidate()
@@ -112,15 +134,23 @@ class CatView(context: Context) : View(context) {
 
 
 
+	private fun load_book_sheet(action: String, cell: Int): Bitmap? = runCatching {
+		context.assets.open("pets/local/comrade_tux_$action.png").use { BitmapFactory.decodeStream(it) }
+	}.getOrNull()?.takeIf { it.height == cell && it.width >= cell && it.width % cell == 0 }
+
+
+
 	fun set_active(value: Boolean) {
 		active = value
 		last_frame = 0L
 		if (!value) {
+			cancel_book_throw()
 			motion.calm()
 			stop_sound()
 			motion.stop_meow()
 			motion.cancel_reaction()
 			heart_jump = null
+			heart_seek_x = null
 		} else if (!released) invalidate()
 	}
 
@@ -140,9 +170,28 @@ class CatView(context: Context) : View(context) {
 		if (!active || released) return
 		if (variant == 16) { dino.tap(); invalidate(); return }
 		if (!is_cat()) {
+			val pet = extra_pet ?: return
+			if (pet.key == "comrade_tux") {
+				if (tux_throwing) return
+				tux_taps++
+				if (tux_taps >= 10) {
+					tux_taps = 0
+					val throwing = extra_sheets["throw_book"]
+					if (throwing != null && book_sheet != null) {
+						cancel_book_throw()
+						heart_jump = null
+						motion.calm()
+						tux_throwing = true
+						motion.react_for(throw_frames.size * throw_frame_delay)
+						invalidate()
+						return
+					}
+					android.util.Log.w("Shhdule", "Tux book throw sprites missing or invalid")
+				}
+			}
 			if (motion.reaction_age != null) return
 			heart_jump = null
-			val pet = extra_pet ?: return
+			heart_seek_x = null
 			val sheet = extra_sheets[reaction_action()]
 			motion.react_for(if (sheet != null) (sheet.width / pet.cell) * pet.delay else 600L)
 			if (pet.key == "demon_1") play_sound(R.raw.lilith_reaction)
@@ -187,9 +236,10 @@ class CatView(context: Context) : View(context) {
 
 
 
-	internal fun set_heart_jump(progress: Float?) {
+	internal fun set_heart_jump(progress: Float?, focus_x: Float? = null) {
 		if (motion.reaction_age != null && progress != null) return
 		heart_jump = progress
+		heart_seek_x = if (progress != null) focus_x else null
 		last_frame = 0L
 		invalidate()
 	}
@@ -208,6 +258,13 @@ class CatView(context: Context) : View(context) {
 
 
 
+	private fun extra_ground_offset(size: Float): Float {
+		val pet = extra_pet ?: return 0f
+		return ((pet.cell - extra_visible_bottom).coerceAtLeast(0).toFloat() / pet.cell.toFloat()) * size
+	}
+
+
+
 	private fun jump_height(): Float = (heart_jump?.let { sin(it.coerceIn(0f, 1f) * Math.PI).toFloat() } ?: 0f) * (if (softpaw) 12f else if (extra_pet != null) 14f else 20f) * density
 
 
@@ -215,6 +272,20 @@ class CatView(context: Context) : View(context) {
 	private fun sprite_top(sprite_height: Float): Float {
 		val bottom_padding = if (softpaw) 0f else sprite_height * 2f / 24f
 		return height - sprite_height + bottom_padding - jump_height()
+	}
+
+	private fun softpaw_left(limit: Float, sprite_width: Float): Float {
+		val base = motion.position.coerceIn(limit * 0.25f, limit * 0.75f)
+		val seek = heart_seek_x ?: return base
+		val desired = (seek - sprite_width / 2f).coerceIn(limit * 0.12f, limit * 0.88f)
+		return base + (desired - base) * 0.68f
+	}
+
+	private fun softpaw_direction(left: Float, sprite_width: Float): Int = when {
+		heart_seek_x == null -> motion.direction
+		heart_seek_x!! < left + sprite_width * 0.45f -> -1
+		heart_seek_x!! > left + sprite_width * 0.55f -> 1
+		else -> motion.direction
 	}
 
 
@@ -225,15 +296,17 @@ class CatView(context: Context) : View(context) {
 			val limit = (width - size).coerceAtLeast(0f)
 			val left = motion.position.coerceIn(limit * 0.25f, limit * 0.75f)
 			val head_x = if (motion.direction < 0) 1f - extra_head.x else extra_head.x
-			return PointF(left + head_x * size, height - size - jump_height() + extra_head.y * size)
+			return PointF(left + head_x * size, height - size + extra_ground_offset(size) - jump_height() + extra_head.y * size)
 		}
 		val sprite_width = minOf(90f * density, width.toFloat())
 		val sprite_height = if (softpaw) sprite_width else sprite_width * 24f / 36f
 		val limit = (width - sprite_width).coerceAtLeast(0f)
 		val left = motion.position.coerceIn(limit * 0.25f, limit * 0.75f)
 		if (softpaw) {
-			val head_x = if (motion.direction < 0) 32f - softpaw_head.x else softpaw_head.x
-			return PointF(left + head_x * sprite_width / 32f,
+			val softLeft = softpaw_left(limit, sprite_width)
+			val dir = softpaw_direction(softLeft, sprite_width)
+			val head_x = if (dir < 0) 32f - softpaw_head.x else softpaw_head.x
+			return PointF(softLeft + head_x * sprite_width / 32f,
 				sprite_top(sprite_height) + softpaw_head.y * sprite_width / 32f)
 		}
 		val head_x = if (motion.direction < 0) 10f else 26f
@@ -261,6 +334,10 @@ class CatView(context: Context) : View(context) {
 	override fun onVisibilityAggregated(isVisible: Boolean) {
 		super.onVisibilityAggregated(isVisible)
 		last_frame = 0L
+		if (!isVisible && (tux_throwing || book_flight != null)) {
+			cancel_book_throw()
+			motion.cancel_reaction()
+		}
 		if (isVisible && active) invalidate()
 	}
 
@@ -272,6 +349,17 @@ class CatView(context: Context) : View(context) {
 				MotionEvent.ACTION_DOWN -> {
 					parent?.requestDisallowInterceptTouchEvent(true)
 					play_meow()
+				}
+				MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> parent?.requestDisallowInterceptTouchEvent(false)
+			}
+			return true
+		}
+		if (extra_pet?.key == "comrade_tux") {
+			when (event.actionMasked) {
+				MotionEvent.ACTION_DOWN -> {
+					if (!target.contains(event.x, event.y)) return false
+					parent?.requestDisallowInterceptTouchEvent(true)
+					performClick()
 				}
 				MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> parent?.requestDisallowInterceptTouchEvent(false)
 			}
@@ -342,12 +430,13 @@ class CatView(context: Context) : View(context) {
 			8 -> PointF(20f, if (frame in 1..3) 18f else 24f)
 			else -> PointF(20f, 23f)
 		}
-		val left = motion.position.coerceIn(limit * 0.25f, limit * 0.75f)
+		val left = softpaw_left(limit, sprite_width)
 		val top = sprite_top(sprite_height)
+		val dir = softpaw_direction(left, sprite_width)
 		target.set(left, top, left + sprite_width, top + sprite_height)
 		source.set(frame * 32, row * 32, (frame + 1) * 32, (row + 1) * 32)
 		canvas.save()
-		if (motion.direction < 0) canvas.scale(-1f, 1f, target.centerX(), target.centerY())
+		if (dir < 0) canvas.scale(-1f, 1f, target.centerX(), target.centerY())
 		canvas.drawBitmap(softpaw_sheet, source, target, paint)
 		if (speaking != null) {
 			val effect_frame = ((speaking - 140L) / 260L).toInt()
@@ -365,7 +454,32 @@ class CatView(context: Context) : View(context) {
 
 
 
-	private fun reaction_action(): String = listOf("attack", "hurt", "slide", "jump", "idle").first { it in extra_sheets }
+	private fun reaction_action(): String = if (tux_throwing) "throw_book"
+		else listOf("displeased", "attack", "hurt", "slide", "jump", "idle").first { it in extra_sheets }
+
+
+
+	private fun cancel_book_throw() {
+		book_flight?.remove()
+		book_flight = null
+		tux_throwing = false
+	}
+
+
+
+	private fun update_book_throw() {
+		if (!tux_throwing || book_flight != null) return
+		val age = motion.reaction_age ?: return
+		// The fourth keyframe is the first pose without the book.
+		if (age < 3 * throw_frame_delay) return
+		val sheet = book_sheet ?: return
+		val hand_x = if (motion.direction < 0) 0.43f else 0.57f
+		val flight = TuxBookFlight(this, sheet, target.left + target.width() * hand_x,
+			target.top + target.height() * 0.43f, target.width())
+		book_flight = flight
+		// Do not change the root overlay while the pet's draw pass is in progress.
+		post { if (book_flight === flight && active && isAttachedToWindow) flight.start() }
+	}
 
 
 
@@ -385,14 +499,15 @@ class CatView(context: Context) : View(context) {
 		}
 		val sheet = extra_sheets[action] ?: extra_sheets.getValue("idle")
 		val count = sheet.width / pet.cell
-		val frame = if (reaction != null) (reaction / pet.delay).toInt().coerceIn(0, count - 1)
+		val frame = if (reaction != null && tux_throwing) throw_frames[(reaction / throw_frame_delay).toInt().coerceIn(0, throw_frames.lastIndex)].coerceAtMost(count - 1)
+		else if (reaction != null) (reaction / pet.delay).toInt().coerceIn(0, count - 1)
 		else if (jump != null && action in extra_sheets) {
 			val progress = if (action == "fall") (jump - 0.55f) / 0.45f else if ("fall" in extra_sheets) jump / 0.55f else jump
 			(progress * count).toInt().coerceIn(0, count - 1)
 		} else (((speaking ?: motion.state_age) / pet.delay) % count).toInt()
 		val left = motion.position.coerceIn(limit * 0.25f, limit * 0.75f)
 		val recoil = if (reaction != null && action == "idle") sin(reaction / 45.0).toFloat() * 2f * density else 0f
-		val top = height - size - jump_height() - recoil
+		val top = height - size + extra_ground_offset(size) - jump_height() - recoil
 		target.set(left, top, left + size, top + size)
 		source.set(frame * pet.cell, 0, (frame + 1) * pet.cell, pet.cell)
 		extra_head.set(0.5f, if (pet.cell == 128) 0.30f else 0.45f)
@@ -415,7 +530,9 @@ class CatView(context: Context) : View(context) {
 		if (pet != null) {
 			val limit = (width - extra_size()).coerceAtLeast(0f)
 			if (running && (heart_jump == null || motion.reaction_age != null)) motion.advance(elapsed, limit, density * 42f)
+			if (tux_throwing && motion.reaction_age == null) tux_throwing = false
 			draw_extra(canvas, pet, if (heart_jump == null) motion.meow_age else null)
+			if (running) update_book_throw()
 			if (running) postInvalidateDelayed(32L)
 			return
 		}

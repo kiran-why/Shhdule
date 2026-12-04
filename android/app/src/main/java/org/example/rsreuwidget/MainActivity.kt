@@ -3,6 +3,7 @@ package org.example.rsreuwidget
 import org.example.rsreuwidget.campus.CampusState
 import org.example.rsreuwidget.campus.CampusPage
 import org.example.rsreuwidget.ui.finish_material_download
+import org.example.rsreuwidget.ui.restore_launcher_icon
 import android.os.Handler
 import android.os.Looper
 import android.content.Intent
@@ -123,6 +124,7 @@ class MainActivity : Activity() {
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
+		restore_launcher_icon()
 		export_payload = savedInstanceState?.getString("export_payload")
 		makeups_open = savedInstanceState?.getBoolean("makeups_open") == true
 		tasks_open = savedInstanceState?.getBoolean("tasks_open") == true || (savedInstanceState == null && intent.getBooleanExtra("open_tasks", false))
@@ -272,6 +274,8 @@ class MainActivity : Activity() {
 	}
 
 
+
+	internal fun cancel_navigation_swipe() { navigation_swipe.cancel() }
 
 	override fun dispatchTouchEvent(event: MotionEvent): Boolean {
 		if (navigation_swipe.matches(event) && hasWindowFocus()) {

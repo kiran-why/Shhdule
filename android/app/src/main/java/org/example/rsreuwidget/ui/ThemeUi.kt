@@ -14,7 +14,6 @@ import org.example.rsreuwidget.settings.tr
 import org.example.rsreuwidget.terminal.open_terminal
 import org.example.rsreuwidget.themes.ScheduleTheme
 import org.example.rsreuwidget.themes.SoftpawBackground
-import org.example.rsreuwidget.themes.ShhwareBackground
 import org.example.rsreuwidget.themes.schedule_theme
 
 @Suppress("DEPRECATION")
@@ -23,7 +22,7 @@ internal fun MainActivity.apply_palette() {
 	root.setBackgroundColor(palette.background)
 	desert_cactus.visibility = if (palette == ScheduleTheme.DESERT && background_enabled(this)) View.VISIBLE else View.GONE
 	if (palette == ScheduleTheme.SOFTPAW && background_enabled(this)) scroll.background = SoftpawBackground(this)
-	else if (palette == ScheduleTheme.SHHWARE && background_enabled(this)) scroll.background = ShhwareBackground(this)
+	else if (palette == ScheduleTheme.SHHWARE && background_enabled(this)) scroll.background = shhware_background(this)
 	else if (background_enabled(this) && palette.name in listOf("JUNGLE","AQUATIC","WINTER","SPACE","DESERT")) {
 		scroll.setBackgroundColor(android.graphics.Color.TRANSPARENT)
 		root.background = org.example.rsreuwidget.themes.SceneBackground(this, palette)
@@ -41,6 +40,7 @@ internal fun MainActivity.theme_footer() {
 	if (palette == ScheduleTheme.SOFTPAW) {
 		val paw = PawButton(this).apply {
 			setImageResource(R.drawable.theme_paw_button)
+			(drawable as? android.graphics.drawable.BitmapDrawable)?.isFilterBitmap = false
 			setPadding(dp(14), dp(14), dp(14), dp(14))
 			scaleType = ImageView.ScaleType.FIT_CENTER
 			contentDescription = tr(this@theme_footer, "Paw", "Лапка", "Patte")
@@ -48,7 +48,7 @@ internal fun MainActivity.theme_footer() {
 			isClickable = true
 			on_hold = { heart_flight.hold(this, cat) }
 			on_release = { heart_flight.release_hold() }
-			on_cancel = { heart_flight.cancel() }
+			on_cancel = { heart_flight.cancel_hold() }
 		}
 		content.addView(paw, LinearLayout.LayoutParams(dp(100), dp(100)).apply { gravity = Gravity.CENTER_HORIZONTAL })
 		val score = text("", 12f, muted).apply { gravity = Gravity.CENTER }
@@ -58,8 +58,14 @@ internal fun MainActivity.theme_footer() {
 		content.addView(score)
 
 	} else if (palette == ScheduleTheme.SHHWARE) {
-		val terminal = command("▸_", plain = true) { open_terminal() }.apply {
-			textSize = 32f
+		val terminal = ImageView(this).apply {
+			setImageResource(R.drawable.terminal_shhware)
+			(drawable as? android.graphics.drawable.BitmapDrawable)?.isFilterBitmap = false
+			setColorFilter(palette.primary)
+			scaleType = ImageView.ScaleType.FIT_CENTER
+			setPadding(dp(8), 0, dp(8), 0)
+			isFocusable = true
+			setOnClickListener { open_terminal() }
 			contentDescription = tr(this@theme_footer, "Open terminal", "Открыть терминал", "Ouvrir le terminal")
 		}
 		content.addView(terminal, LinearLayout.LayoutParams(dp(80), dp(44)).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(8) })

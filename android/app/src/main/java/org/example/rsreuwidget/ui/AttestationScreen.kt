@@ -21,7 +21,7 @@ import org.example.rsreuwidget.settings.tr
 
 
 
-private fun MainActivity.attestation_visible(): Boolean = !isFinishing && !isDestroyed && campus.page == CampusPage.ATTESTATION && campus.journal_tab == 0 && !settings_open && terminal_screen == null
+private fun MainActivity.attestation_visible(): Boolean = !isFinishing && !isDestroyed && campus.page == CampusPage.ATTESTATION  && !settings_open && terminal_screen == null
 
 
 
@@ -29,10 +29,14 @@ private fun MainActivity.load_attestation(login: String? = null, password: Strin
 	val state = campus.attestation
 	if (state.loading) return
 	val signing_in = login != null && password != null
+	val tab = campus.journal_tab
+	state.attempted[tab] = true
 	state.loading = true
 	state.error = null
 	if (signing_in) {
 		state.snapshot = null
+		state.marks_snapshot = null
+		state.attempted[1 - tab] = false
 		state.signed_in = false
 		state.selected = 0
 	}
@@ -41,17 +45,24 @@ private fun MainActivity.load_attestation(login: String? = null, password: Strin
 		val result = runCatching {
 			if (signing_in) {
 				state.repository.clear()
-				state.repository.login(login!!, password!!, remember)
-			} else state.repository.refresh()
+				state.repository.login(login!!, password!!, remember, tab == 1)
+			} else state.repository.refresh(tab == 1)
 		}
 		runOnUiThread {
 			if (isDestroyed || isFinishing) return@runOnUiThread
 			state.loading = false
 			val snapshot = result.getOrNull()
 			if (snapshot != null) {
-				val old_title = state.snapshot?.semesters?.getOrNull(state.selected)?.title
-				state.snapshot = snapshot
-				state.selected = snapshot.semesters.indexOfFirst { it.title == old_title }.takeIf { it >= 0 } ?: snapshot.selected
+				snapshot.attestation?.let { data ->
+					val old_title = state.snapshot?.semesters?.getOrNull(state.selected)?.title
+					state.snapshot = data
+					state.selected = data.semesters.indexOfFirst { it.title == old_title }.takeIf { it >= 0 } ?: data.selected
+				}
+				snapshot.marks?.let { data ->
+					val old_title = state.marks_snapshot?.semesters?.getOrNull(state.marks_selected)?.title
+					state.marks_snapshot = data
+					state.marks_selected = data.semesters.indexOfFirst { it.title == old_title }.takeIf { it >= 0 } ?: data.selected
+				}
 				state.signed_in = true
 				if (state.repository.remember_failed) state.error = tr(this, "Signed in, but could not save session.", "Вход выполнен, но сохранить сессию не удалось.", "Connexion réussie, mais session non enregistrée.")
 			} else {
@@ -59,6 +70,7 @@ private fun MainActivity.load_attestation(login: String? = null, password: Strin
 				if (failure is JournalLoginException) {
 					state.signed_in = false
 					state.snapshot = null
+					state.marks_snapshot = null
 				}
 				state.error = when (failure) {
 					is JournalLoginException -> tr(this, "Sign-in failed or session expired. Sign in again.", "Не удалось войти или сессия истекла. Войдите снова.", "Connexion refusée ou session expirée. Reconnectez-vous.")
@@ -101,7 +113,7 @@ private fun MainActivity.attestation_login() {
 		typeface = display_font
 		buttonTintList = android.content.res.ColorStateList.valueOf(palette.accent)
 		minHeight = dp(44)
-		isChecked = campus.attestation.repository.has_remembered_session()
+		isChecked = true
 	}
 	content.addView(remember)
 	content.addView(command(tr(this, "Sign in", "Войти", "Connexion")) {
@@ -115,7 +127,7 @@ private fun MainActivity.attestation_login() {
 		getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(password.windowToken, 0)
 		load_attestation(username, secret, remember.isChecked)
 	})
-	content.addView(text(tr(this, "Credentials go directly to edu.rsreu.ru. Only the encrypted session is saved if requested.", "Данные передаются только edu.rsreu.ru. По запросу сохраняется только зашифрованная сессия; пароль не сохраняется.", "Les identifiants sont envoyés uniquement à edu.rsreu.ru. Seule la session chiffrée est enregistrée sur demande."), 12f, muted))
+	content.addView(text(tr(this, "Credentials go directly to edu.rsreu.ru. Remember me encrypts credentials on this device for automatic sign-in.", "Данные передаются только edu.rsreu.ru. «Запомнить меня» сохраняет зашифрованные логин и пароль на устройстве для повторного входа.", "Les identifiants sont envoyés uniquement à edu.rsreu.ru et chiffrés sur cet appareil si la mémorisation est activée."), 12f, muted))
 }
 
 
@@ -151,10 +163,10 @@ private fun MainActivity.attestation_table(snapshot: AttestationSnapshot) {
 	val state = campus.attestation
 	val semester = snapshot.semesters.getOrNull(state.selected) ?: return
 	val navigation = row()
-	val prev = command("◂", plain = true) {
+	val prev = command("◂") {
 		if (state.selected > 0) { state.selected--; render_schedule() }
 	}.apply { isEnabled = state.selected > 0; alpha = if (isEnabled) 1f else 0.3f }
-	val next = command("▸", plain = true) {
+	val next = command("▸") {
 		if (state.selected < snapshot.semesters.lastIndex) { state.selected++; render_schedule() }
 	}.apply { isEnabled = state.selected < snapshot.semesters.lastIndex; alpha = if (isEnabled) 1f else 0.3f }
 	navigation.addView(prev, LinearLayout.LayoutParams(dp(42), -2))
@@ -192,17 +204,16 @@ private fun MainActivity.attestation_table(snapshot: AttestationSnapshot) {
 
 internal fun MainActivity.render_attestation() {
 	val state = campus.attestation
-	if (!state.restore_attempted) {
-		state.restore_attempted = true
-		if (!state.signed_in && !state.loading && state.repository.has_remembered_session()) {
-			load_attestation()
-			return
-		}
+	val tab = campus.journal_tab
+	if (!state.attempted[tab] && !state.loading && (state.signed_in || state.repository.has_remembered_session())) {
+		load_attestation()
+		return
 	}
 	state.error?.let { content.addView(text(it, 13f, muted)) }
-	state.snapshot?.let { attestation_table(it) }
+	if (tab == 0) state.snapshot?.let { attestation_table(it) }
+	else state.marks_snapshot?.let { marks_table(it) }
 	if (state.loading) {
-		content.addView(text(tr(this, "Loading attestation…", "Загрузка аттестации…", "Chargement de l’évaluation…"), 13f, muted))
+		content.addView(text(tr(this, "Loading journal…", "Загрузка журнала…", "Chargement du journal…"), 13f, muted))
 		return
 	}
 	if (!state.signed_in) attestation_login()
@@ -211,7 +222,7 @@ internal fun MainActivity.render_attestation() {
 	if (state.signed_in || state.repository.has_remembered_session()) cell(actions, command(tr(this, "Refresh", "Обновить", "Actualiser")) { load_attestation() })
 	cell(actions, command(tr(this, "Source", "Источник", "Source")) {
 		try {
-			startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(attestation_url)))
+			startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(if (tab == 0) attestation_url else org.example.rsreuwidget.journal.marks_url)))
 		} catch (_: android.content.ActivityNotFoundException) {
 			Toast.makeText(this, tr(this, "No browser available", "Браузер недоступен", "Aucun navigateur disponible"), Toast.LENGTH_SHORT).show()
 		}
@@ -219,6 +230,9 @@ internal fun MainActivity.render_attestation() {
 	if (state.signed_in || state.repository.has_remembered_session()) cell(actions, command(tr(this, "Sign out", "Выйти", "Déconnexion")) {
 		state.repository.clear()
 		state.snapshot = null
+		state.marks_snapshot = null
+		state.marks_selected = 0
+		state.attempted.fill(true)
 		state.signed_in = false
 		state.error = null
 		state.selected = 0

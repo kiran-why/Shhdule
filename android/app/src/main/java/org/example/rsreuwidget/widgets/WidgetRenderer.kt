@@ -8,7 +8,6 @@ import org.example.rsreuwidget.settings.widget_class_stripe_enabled
 import org.example.rsreuwidget.settings.widget_animation_enabled
 
 import org.example.rsreuwidget.settings.finished_policy
-import org.example.rsreuwidget.settings.text_scale
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -63,8 +62,6 @@ internal fun widget_ids(context: Context, provider: Class<*>): IntArray =
 
 internal fun has_widgets(context: Context): Boolean =
 	widget_ids(context, ScheduleWidget::class.java).isNotEmpty() || widget_ids(context, NextScheduleWidget::class.java).isNotEmpty()
-
-
 
 private fun type_color(context: Context, type: String): Int = schedule_theme(context).lesson_color(type)
 
@@ -125,7 +122,7 @@ internal fun row_view(context: Context, row: WidgetRow, width: Int, font: Widget
 	RemoteViews(context.packageName, if (schedule_theme(context).system_font) R.layout.schedule_widget_row_rsreu else R.layout.schedule_widget_row).apply {
 		val theme = schedule_theme(context)
 		bind_class_stripe(context, this, R.id.widget_row_accent, R.id.widget_row_content, theme, row.is_lesson, 6)
-		font.bind(this, R.id.widget_row_text, R.id.widget_row_text_image, row.text, 12f * text_scale(context), theme.primary, width - 38, 20)
+		font.bind(this, R.id.widget_row_text, R.id.widget_row_text_image, row.text, 12f, theme.primary, width - 38, 20)
 		bind_card_outline(context, this, R.id.widget_row_outline, intArrayOf(R.id.widget_row_border_top, R.id.widget_row_border_bottom,
 			R.id.widget_row_border_start, R.id.widget_row_border_end), theme)
 		setOnClickFillInIntent(R.id.widget_row_card, Intent())
@@ -161,8 +158,8 @@ private fun render_slot(context: Context, views: RemoteViews, font: WidgetText, 
 	}
 	if (body.isEmpty()) body.colored(empty, theme.muted)
 	val stripe_space = if (widget_class_stripe_enabled(context)) 10 else 0
-	font.bind(views, label_id, label_image, header, 10f * text_scale(context), theme.muted, width - 26 - stripe_space, 1)
-	font.bind(views, title_id, title_image, body, 11f * text_scale(context), theme.primary, width - 26 - stripe_space, 4)
+	font.bind(views, label_id, label_image, header, 10f, theme.muted, width - 26 - stripe_space, 1)
+	font.bind(views, title_id, title_image, body, 11f, theme.primary, width - 26 - stripe_space, 4)
 }
 
 
@@ -213,16 +210,17 @@ private fun render_full(context: Context, manager: AppWidgetManager, id: Int, da
 		else -> R.layout.schedule_widget
 	})
 	val parity = display_parity(context, data.parity)
-	font.bind(views, R.id.widget_title, R.id.widget_title_image, listOf(data.title, parity).filter { it.isNotBlank() }.joinToString(" · "), 12f * text_scale(context), theme.primary, width - 40, 2)
+	font.bind(views, R.id.widget_title, R.id.widget_title_image, listOf(data.title, parity).filter { it.isNotBlank() }.joinToString(" · "), 12f, theme.primary, width - 40, 2)
 	val summary = if (date == today()) day_summary(context, data, now) else if (data.lessons != null)
 		tr(context, "${data.lessons.size} classes", "Пар: ${data.lessons.size}", "Cours : ${data.lessons.size}")
 	else tr(context, "Waiting for schedule", "Ожидание расписания", "En attente de l’emploi du temps")
-	font.bind(views, R.id.widget_summary, R.id.widget_summary_image, summary, 11f * text_scale(context), theme.muted, width - 16, 2)
+	font.bind(views, R.id.widget_summary, R.id.widget_summary_image, summary, 11f, theme.muted, width - 16, 2)
 	val intervals = data.lessons.orEmpty().mapNotNull(::lesson_interval).distinct()
 	views.setViewVisibility(R.id.widget_day_progress, if (date == today() && intervals.isNotEmpty()) View.VISIBLE else View.GONE)
 	val done = intervals.count { now >= it.second }
 	views.setProgressBar(R.id.widget_day_progress, intervals.size.coerceAtLeast(1), done, false)
-	font.bind(views, R.id.widget_status, R.id.widget_status_image, display_status(context, data.status), 10f * text_scale(context), theme.muted, width - 16, 1)
+	val pet_visible = bind_widget_pet(context, views, width, compact = false)
+	font.bind(views, R.id.widget_status, R.id.widget_status_image, display_status(context, data.status), 10f, theme.muted, if (pet_visible) (width - 16) * 3 / 5 else width - 16, 1)
 	for ((control, image, step) in listOf(Triple(R.id.widget_previous, R.id.widget_previous_image, -1),
 		Triple(R.id.widget_today, R.id.widget_today_image, 0), Triple(R.id.widget_forward, R.id.widget_forward_image, 1))) {
 		val intent = Intent(context, ScheduleWidget::class.java).setAction(widget_day_action).putExtra("step", step)
@@ -373,7 +371,8 @@ private fun render_next(context: Context, manager: AppWidgetManager, id: Int, da
 	render_slot(context, views, font, width, R.id.widget_next_label, R.id.widget_next_label_image, R.id.widget_next, R.id.widget_next_image, next_label, slots.next,
 		if (lessons == null) "—" else tr(context, "No more classes", "Пар больше нет", "Plus de cours"), data.bell_times)
 
-	font.bind(views, R.id.widget_title, R.id.widget_title_image, data.title.substringBefore(" / "), 11f * text_scale(context), theme.primary, width - 64, 1)
+	val pet_visible = bind_widget_pet(context, views, width, compact = true)
+	font.bind(views, R.id.widget_title, R.id.widget_title_image, data.title.substringBefore(" / "), 11f, theme.primary, if (pet_visible) (width - 64) * 2 / 5 else width - 64, 1)
 	bind_actions(context, views, NextScheduleWidget::class.java, id)
 	manager.updateAppWidget(id, views)
 }

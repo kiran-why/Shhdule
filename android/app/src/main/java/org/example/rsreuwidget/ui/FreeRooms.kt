@@ -6,6 +6,7 @@ import android.app.Dialog
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.view.Window
+import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import java.time.LocalTime
@@ -29,7 +30,6 @@ internal fun MainActivity.find_free_rooms(catalog: BrowseCatalog, filters: Map<S
 	dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
 	val panel = LinearLayout(this).apply {
 		orientation = LinearLayout.VERTICAL
-		background = field_background()
 		setPadding(dp(12), dp(4), dp(12), dp(12))
 	}
 	val heading = row()
@@ -105,8 +105,19 @@ internal fun MainActivity.find_free_rooms(catalog: BrowseCatalog, filters: Map<S
 	}
 	panel.addView(scan)
 	panel.addView(results)
-	dialog.setContentView(ScrollView(this).apply { addView(panel) })
-	dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+	dialog.setContentView(ScrollView(this).apply {
+		background = dropdown_window_background()
+		foreground = dropdown_window_background(android.graphics.Color.TRANSPARENT)
+		addView(panel)
+	})
+	panel.isFocusableInTouchMode = true
+	panel.requestFocus()
+	dialog.window?.apply {
+		setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+		addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+		setDimAmount(0.55f)
+		setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN or WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+	}
 	dialog.show()
-	dialog.window?.setLayout(resources.displayMetrics.widthPixels - dp(32), -2)
+	dialog.window?.setLayout(minOf(resources.displayMetrics.widthPixels - dp(32), dp(480)), -2)
 }

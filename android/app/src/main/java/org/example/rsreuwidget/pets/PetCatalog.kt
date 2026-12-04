@@ -13,7 +13,8 @@ internal val extra_pets = listOf(
 	ExtraPet(11, "Biscuit", "dog", 32, delay = 120L),
 	ExtraPet(12, "Moss", "frog", 32, delay = 120L),
 	ExtraPet(13, "Athena", "owl", 32),
-	ExtraPet(14, "Lilith", "demon_1", 128)
+	ExtraPet(14, "Lilith", "demon_1", 128),
+	ExtraPet(17, "Revolutionary Tux", "comrade_tux", 100, delay = 140L)
 )
 
 internal val cat_names = listOf("Mochi", "Void", "Ginger", "Pixel", "Socks", "Miso", "Ash")

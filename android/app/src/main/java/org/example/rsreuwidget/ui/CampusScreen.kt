@@ -267,7 +267,7 @@ private fun MainActivity.render_contacts() {
 			if (fixed_expanded) {
 				results.addView(text(heading, 13f).apply { gravity = android.view.Gravity.CENTER })
 			} else {
-				results.addView(command("$heading ${if (expanded) "▴" else "▾"}", plain = true) {
+				results.addView(command("$heading ${if (expanded) "▴" else "▾"}") {
 					if (!campus.expanded_contact_categories.add(category)) campus.expanded_contact_categories.remove(category)
 					show_results()
 				})
@@ -275,8 +275,8 @@ private fun MainActivity.render_contacts() {
 			if (!expanded) continue
 			for ((index, contact) in contacts.withIndex()) {
 				if (index > 0) campus_rule(results)
-				val contact_heading = row().apply { isBaselineAligned = false }
-				contact_heading.addView(text(contact.name, 16f), LinearLayout.LayoutParams(0, -2, 1f))
+				val contact_heading = row().apply { isBaselineAligned = false; gravity = android.view.Gravity.CENTER_VERTICAL }
+				contact_heading.addView(text(contact.name, 16f).apply { setPadding(0, 0, dp(6), 0) }, LinearLayout.LayoutParams(0, -2, 1f))
 				if (contact.personal_id != null) {
 
 					contact_heading.addView(subject_icon(org.example.rsreuwidget.R.drawable.makeup_delete, tr(this, "Delete", "Удалить", "Supprimer")) {
@@ -482,7 +482,7 @@ private fun MainActivity.render_library() {
 			if (query.isNotEmpty()) {
 				results.addView(text(heading, 13f).apply { gravity = android.view.Gravity.CENTER })
 			} else {
-				results.addView(command(heading, plain = true) {
+				results.addView(command(heading) {
 					if (!campus.expanded_library_subjects.add(subject)) campus.expanded_library_subjects.remove(subject)
 					show_results()
 				})
@@ -502,7 +502,7 @@ private fun MainActivity.render_library() {
 					if (kind == MaterialKind.CALCULATIONS) {
 						val calculations_expanded = query.isNotEmpty() || subject in campus.expanded_library_calculations
 						val label = "${library_kind_label(kind)} (${items.size}) ${if (calculations_expanded) "▴" else "▾"}"
-						category.addView(command(label, plain = true) {
+						category.addView(command(label) {
 							if (!campus.expanded_library_calculations.add(subject)) campus.expanded_library_calculations.remove(subject)
 							show_results()
 						})
@@ -544,7 +544,7 @@ private fun MainActivity.render_library() {
 		controls.removeAllViews()
 		val count = listOfNotNull(campus.library_author, campus.library_subject, campus.library_kind).size + if (state.filter == 2) 1 else 0
 		val label = tr(this, "Filters", "Фильтры", "Filtres") + (if (count > 0) " ($count)" else "")
-		controls.addView(command("$label ${if (campus.library_filters_open) "▴" else "▾"}", plain = true) {
+		controls.addView(command("$label ${if (campus.library_filters_open) "▴" else "▾"}") {
 			campus.library_filters_open = !campus.library_filters_open
 			draw_filters()
 		})
@@ -615,17 +615,7 @@ private fun MainActivity.render_journal() {
 		render_schedule()
 	}, LinearLayout.LayoutParams(-1, -2))
 	section_gap(8)
-	if (campus.journal_tab == 0) {
-		render_attestation()
-		return
-	}
-	content.addView(text(tr(this, "Exams and credits", "Зачёты и экзамены", "Examens et validations"), 17f))
-	content.addView(text(tr(this, "Results are shown as published by the university.", "Результаты отображаются в том виде, в котором их публикует университет.", "Les résultats sont affichés tels que publiés par l’université."), 13f))
-	rule()
-	content.addView(command(tr(this, "Sign in / View", "Войти / Просмотреть", "Connexion / Consulter")) {
-		startActivity(Intent(this, org.example.rsreuwidget.campus.JournalActivity::class.java).putExtra("page", "marks"))
-	}, LinearLayout.LayoutParams(-1, -2))
-	content.addView(command(tr(this, "Open portal", "Открыть портал", "Ouvrir le portail")) { campus_open(Uri.parse("https://edu.rsreu.ru/")) }, LinearLayout.LayoutParams(-1, -2))
+	render_attestation()
 }
 
 

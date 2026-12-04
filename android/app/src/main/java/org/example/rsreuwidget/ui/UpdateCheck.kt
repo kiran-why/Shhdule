@@ -22,8 +22,11 @@ private fun release_request(path: String): String {
 	try {
 		connection.connectTimeout = 10000
 		connection.readTimeout = 10000
+		connection.useCaches = false
 		connection.setRequestProperty("Accept", "application/vnd.github+json")
 		connection.setRequestProperty("User-Agent", "Shhdule")
+		connection.setRequestProperty("Cache-Control", "no-cache")
+		connection.setRequestProperty("Pragma", "no-cache")
 		if (connection.responseCode != 200) throw ReleaseError(connection.responseCode)
 		return connection.inputStream.bufferedReader().use { it.readText() }
 	} finally {
@@ -56,6 +59,7 @@ private fun fetch_releases(latest: String): JSONObject {
 			}
 			list.put(JSONObject().put("tag", source.getString("tag_name"))
 				.put("date", source.optString("published_at"))
+				.put("name", source.optString("name"))
 				.put("preview", source.optBoolean("prerelease")).put("apks", apks))
 		}
 		page++
@@ -79,8 +83,13 @@ internal fun MainActivity.check_for_updates(manual: Boolean) {
 		return
 	}
 	val (dialog, panel) = makeup_dialog(tr(this, "Releases", "Менеджер версий", "Versions"))
+	panel.addView(text(tr(this, "To update without losing data, install an APK signed with the same key. A debug APK cannot replace a release APK signed with a different key (or vice versa).",
+		"Для обновления без потери данных нужен APK с той же подписью. Debug и release с разными ключами несовместимы.",
+		"Pour conserver les données, installez un APK signé avec la même clé."), 12f, muted))
 	val status = text(tr(this, "Loading releases…", "Загрузка релизов…", "Chargement des versions…"), 13f, muted)
 	panel.addView(status)
+	val refresh = command(tr(this, "Refresh list", "Обновить список", "Actualiser la liste")) { }
+	panel.addView(refresh)
 	val releases = android.widget.LinearLayout(this).apply { orientation = android.widget.LinearLayout.VERTICAL }
 	panel.addView(releases)
 	var expanded = false
@@ -94,13 +103,14 @@ internal fun MainActivity.check_for_updates(manual: Boolean) {
 			(latest == null || it.optString("date") <= latest.optString("date")) }
 		fun add_release(item: JSONObject, badge: String?) {
 			val tag = item.getString("tag")
-			val labels = mutableListOf(tag)
+			val title = item.optString("name").ifBlank { tag }
+			val labels = mutableListOf<String>()
 			if (badge != null) labels.add(badge)
 			else if (item.getBoolean("preview")) labels.add(tr(this, "Pre-release", "Предрелиз", "Préversion"))
 			if (tag.removePrefix("v") == current.removePrefix("v")) labels.add(tr(this, "Installed", "Установлена", "Installée"))
 			val line = row()
 			line.gravity = android.view.Gravity.CENTER_VERTICAL
-			line.addView(text(labels.joinToString(" · "), 14f, if (item === latest) palette.accent else palette.primary),
+			line.addView(text(listOf(title, tag).joinToString(" · ") + if (labels.isNotEmpty()) " · " + labels.joinToString(" · ") else "", 14f, if (item === latest) palette.accent else palette.primary),
 				android.widget.LinearLayout.LayoutParams(0, -2, 1f))
 			releases.addView(line)
 			val apks = item.getJSONArray("apks")
@@ -109,6 +119,10 @@ internal fun MainActivity.check_for_updates(manual: Boolean) {
 				val apk = apks.getJSONObject(i)
 				val single = apks.length() == 1
 				val button = command(if (single) "APK" else apk.getString("name")) {
+					if (version_is_newer(current, tag)) {
+						Toast.makeText(this, tr(this, "This version is older than the installed one", "Эта версия старее установленной", "Cette version est antérieure à la version installée"), Toast.LENGTH_LONG).show()
+						return@command
+					}
 					try {
 						startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(apk.getString("url"))))
 					} catch (_: android.content.ActivityNotFoundException) {
@@ -121,12 +135,12 @@ internal fun MainActivity.check_for_updates(manual: Boolean) {
 			}
 		}
 		if (items.isEmpty()) releases.addView(text(tr(this, "No releases", "Релизов нет", "Aucune version")))
-		latest?.let { add_release(it, "Latest") }
-		stable?.let { add_release(it, "Stable") }
+		latest?.let { add_release(it, tr(this, "Latest", "Последний", "Dernière")) }
+		stable?.let { add_release(it, tr(this, "Stable", "Стабильный", "Stable")) }
 		val others = items.filter { it !== latest && it !== stable }
 		if (others.isNotEmpty()) {
 			val label = tr(this, "Other versions", "Другие версии", "Autres versions")
-			releases.addView(command("$label  ${if (expanded) "▴" else "▾"}", plain = true) {
+			releases.addView(command("$label  ${if (expanded) "▴" else "▾"}") {
 				expanded = !expanded
 				display(data)
 			})
@@ -136,20 +150,26 @@ internal fun MainActivity.check_for_updates(manual: Boolean) {
 	show_makeup_dialog(dialog, panel)
 	val cached = prefs.getString("release_list", null)?.let { runCatching { JSONObject(it) }.getOrNull() }
 	if (cached != null) display(cached)
-	browse_executor.execute {
-		val result = runCatching { fetch_releases(latest_release()) }
-		result.onSuccess { prefs.edit().putString("release_list", it.toString()).apply() }
-		runOnUiThread {
-			if (isDestroyed || isFinishing || !dialog.isShowing) return@runOnUiThread
-			result.onSuccess {
-				display(it)
-				status.visibility = android.view.View.GONE
-			}.onFailure { error ->
-				val message = if ((error as? ReleaseError)?.status in listOf(403, 429))
-					tr(this, "GitHub API limit reached", "Достигнут лимит API GitHub", "Limite de l’API GitHub atteinte")
-				else tr(this, "Could not load releases", "Не удалось загрузить релизы", "Chargement des versions impossible")
-				status.text = message + if (cached != null) tr(this, " · cached list", " · список из кеша", " · liste en cache") else ""
+	fun load() {
+		status.visibility = android.view.View.VISIBLE
+		status.text = tr(this, "Loading releases…", "Загрузка релизов…", "Chargement des versions…")
+		browse_executor.execute {
+			val result = runCatching { fetch_releases(latest_release()) }
+			result.onSuccess { prefs.edit().putString("release_list", it.toString()).apply() }
+			runOnUiThread {
+				if (isDestroyed || isFinishing || !dialog.isShowing) return@runOnUiThread
+				result.onSuccess {
+					display(it)
+					status.visibility = android.view.View.GONE
+				}.onFailure { error ->
+					val message = if ((error as? ReleaseError)?.status in listOf(403, 429))
+						tr(this, "GitHub API limit reached", "Достигнут лимит API GitHub", "Limite de l’API GitHub atteinte")
+					else tr(this, "Could not load releases", "Не удалось загрузить релизы", "Chargement des versions impossible")
+					status.text = message + if (cached != null) tr(this, " · cached list", " · список из кеша", " · liste en cache") else ""
+				}
 			}
 		}
 	}
+	refresh.setOnClickListener { load() }
+	load()
 }

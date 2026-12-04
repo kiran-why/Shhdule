@@ -6,6 +6,9 @@ import org.example.rsreuwidget.pets.available_extra_pets
 internal fun text_scale(context: Context): Float = preferences(context).getInt("text_scale", 100).coerceIn(85, 125) / 100f
 internal fun cats_enabled(context: Context) = org.example.rsreuwidget.themes.schedule_theme(context).cat_height > 0 && preferences(context).getBoolean("cats_enabled", true)
 internal fun sounds_enabled(context: Context) = preferences(context).getBoolean("sounds_enabled", true)
+internal fun cat_chaos_enabled(context: Context): Boolean {
+	return org.example.rsreuwidget.themes.schedule_theme(context).name == "SOFTPAW" && preferences(context).getBoolean("heart_catch_chaos", false)
+}
 internal fun background_enabled(context: Context) = preferences(context).getBoolean("background_enabled", org.example.rsreuwidget.themes.schedule_theme(context).name in listOf("JUNGLE","AQUATIC","WINTER","SPACE","DESERT"))
 internal fun cat_choice(context: Context): Int {
 	val saved = preferences(context).getInt("cat_choice", 0)
@@ -24,4 +27,5 @@ internal fun resolved_cat_choice(choice: Int, softpaw: Boolean): Int =
 
 internal fun widget_cards_enabled(context: Context) = preferences(context).getBoolean("widget_cards_enabled", true)
 internal fun widget_class_stripe_enabled(context: Context) = preferences(context).getBoolean("widget_class_stripe_enabled", false)
+internal fun widget_pets_enabled(context: Context) = preferences(context).getBoolean("widget_pets_enabled", false)
 internal fun widget_animation_enabled(context: Context) = preferences(context).getBoolean("widget_animation_enabled", false)

@@ -4,7 +4,6 @@ import android.app.Dialog
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
-import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.text.Editable
 import android.text.TextWatcher
@@ -36,10 +35,10 @@ internal fun <T> MainActivity.choose_search_option(label: String, options: List<
 	val search = settings_input("").apply {
 		hint = tr(this@choose_search_option, "Search", "Поиск", "Rechercher")
 		setHintTextColor(muted)
-		textSize = 14f
+		textSize = 14f * org.example.rsreuwidget.settings.typography_scale(this@choose_search_option, display_font)
 	}
 	val list = ListView(this).apply {
-		setBackgroundColor(palette.surface)
+		setBackgroundColor(palette.background)
 		divider = null
 		dividerHeight = 0
 		isVerticalFadingEdgeEnabled = false
@@ -52,10 +51,8 @@ internal fun <T> MainActivity.choose_search_option(label: String, options: List<
 		dp(44) * options.size.coerceIn(1, 7))
 	val panel = LinearLayout(this).apply {
 		orientation = LinearLayout.VERTICAL
-		background = GradientDrawable().apply {
-			setColor(palette.surface)
-			setStroke(dp(1).coerceAtLeast(1), border)
-		}
+		background = dropdown_window_background()
+		foreground = dropdown_window_background(android.graphics.Color.TRANSPARENT)
 		setPadding(dp(12), dp(2), dp(12), dp(8))
 		isFocusableInTouchMode = true
 		addView(heading, LinearLayout.LayoutParams(-1, dp(44)))
@@ -65,7 +62,7 @@ internal fun <T> MainActivity.choose_search_option(label: String, options: List<
 	val visible = options.toMutableList()
 	val adapter = object : ArrayAdapter<T>(this, android.R.layout.simple_list_item_1, visible) {
 		override fun getView(position: Int, convertView: View?, parent: ViewGroup): View =
-			text(name(visible[position]), 14f).apply {
+			text(action_label(name(visible[position])), 14f).apply {
 				minHeight = dp(44)
 				gravity = Gravity.CENTER_VERTICAL
 				setPadding(dp(8), dp(4), dp(8), dp(4))

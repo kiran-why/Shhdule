@@ -28,8 +28,10 @@ internal class WidgetText(private val context: Context) {
 	private val metrics = context.resources.displayMetrics
 	private val fonts = FontStore(context)
 	private val index = fonts.saved()
-	private val font = fonts.load(index)
-	private val custom = !schedule_theme(context).system_font && index != 0 && font != Typeface.MONOSPACE
+	private val system = schedule_theme(context).system_font
+	private val font = if (system) Typeface.SANS_SERIF else fonts.load(index)
+	private val scale = org.example.rsreuwidget.settings.typography_scale(context, font)
+	private val custom = !system && index != 0 && font != Typeface.MONOSPACE
 
 
 
@@ -37,7 +39,7 @@ internal class WidgetText(private val context: Context) {
 		width: Int, lines: Int, centered: Boolean = false, action: android.app.PendingIntent? = null) {
 		views.setTextViewText(text_id, value)
 		views.setTextColor(text_id, color)
-		views.setTextViewTextSize(text_id, TypedValue.COMPLEX_UNIT_SP, size)
+		views.setTextViewTextSize(text_id, TypedValue.COMPLEX_UNIT_SP, size * scale)
 		views.setViewVisibility(text_id, if (custom) View.GONE else View.VISIBLE)
 		views.setViewVisibility(image_id, if (custom) View.VISIBLE else View.GONE)
 		if (action != null) {
@@ -51,7 +53,7 @@ internal class WidgetText(private val context: Context) {
 		val width_px = (width.coerceIn(12, 500) * density).roundToInt().coerceAtLeast(1)
 		val paint = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
 			typeface = font
-			textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, size, metrics)
+			textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, size * scale, metrics)
 			this.color = color
 		}
 		val layout = StaticLayout.Builder.obtain(value, 0, value.length, paint, width_px)

@@ -33,6 +33,14 @@ private class InputPrompt(field: EditText, color: Int) : Drawable() {
 
 
 internal fun EditText.terminal_input_style(color: Int, show_prompt: Boolean = true) {
+	// A shared borderless style, including keyboard focus.
+	val left = paddingLeft
+	val top = paddingTop
+	val right = paddingRight
+	val bottom = paddingBottom
+	background = null
+	setPadding(left, top, right, bottom)
+	defaultFocusHighlightEnabled = false
 	if (show_prompt) {
 		imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE
 		setCompoundDrawablesRelativeWithIntrinsicBounds(InputPrompt(this, color), null, null, null)

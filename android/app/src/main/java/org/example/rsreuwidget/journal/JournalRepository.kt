@@ -8,6 +8,8 @@ import org.jsoup.nodes.Document
 
 internal const val journal_home = "https://edu.rsreu.ru/"
 internal const val attestation_url = journal_home + "attestation"
+internal const val marks_url = journal_home + "marks"
+internal data class JournalResult(val attestation: AttestationSnapshot? = null, val marks: MarksSnapshot? = null)
 
 internal class JournalRepository(context: android.content.Context) {
 	private var session: Connection? = null
@@ -48,7 +50,13 @@ internal class JournalRepository(context: android.content.Context) {
 
 
 
-	fun login(login: String, password: String, remember: Boolean = false): AttestationSnapshot {
+	private fun fetch(client: Connection, marks: Boolean): JournalResult = if (marks)
+		JournalResult(marks = parse_marks(get_document(client, marks_url)))
+	else JournalResult(attestation = parse_attestation(get_document(client, attestation_url)))
+
+
+
+	fun login(login: String, password: String, remember: Boolean = false, marks: Boolean = false): JournalResult {
 		val client = Jsoup.newSession().timeout(30000).maxBodySize(4 * 1024 * 1024)
 		val page = get_document(client, journal_home)
 		val form = page.selectFirst("form[name=auth_login]") ?: throw JournalFormatException()
@@ -74,37 +82,44 @@ internal class JournalRepository(context: android.content.Context) {
 			200, 401, 403 -> throw JournalLoginException()
 			else -> throw IOException("Portal HTTP error")
 		}
-		val snapshot = parse_attestation(get_document(client, attestation_url))
 		session = client
 		remember_failed = false
 		if (remember) {
 			val cookie = client.cookieStore().get(URI(journal_home)).firstOrNull { it.name == "PHPSESSID" }
-			remember_failed = cookie == null || !remembered.save(cookie)
+			val credentials_saved = remembered.save_credentials(login, password)
+			val cookie_saved = cookie != null && remembered.save(cookie)
+			remember_failed = !credentials_saved
+			if (!cookie_saved) remembered.clear_cookie()
 		}
-		return snapshot
+		return fetch(client, marks)
 	}
 
 
 
-	fun refresh(): AttestationSnapshot {
+	fun refresh(marks: Boolean = false): JournalResult {
 		val client = session ?: run {
-			val cookie = remembered.read() ?: throw JournalLoginException()
+			val cookie = remembered.read() ?: run {
+				val credentials = remembered.credentials() ?: throw JournalLoginException()
+				return login(credentials.first, credentials.second, true, marks)
+			}
 			Jsoup.newSession().timeout(30000).maxBodySize(4 * 1024 * 1024).also {
 				it.cookieStore().add(URI(journal_home), cookie)
 				session = it
 			}
 		}
 		return try {
-			val snapshot = parse_attestation(get_document(client, attestation_url))
+			val snapshot = fetch(client, marks)
 			if (remembered.exists()) {
 				val cookie = client.cookieStore().get(URI(journal_home)).firstOrNull { it.name == "PHPSESSID" }
 				remember_failed = cookie == null || !remembered.save(cookie)
-				if (remember_failed) remembered.clear()
+				if (remember_failed) remembered.clear_cookie()
 			}
 			snapshot
 		} catch (error: JournalLoginException) {
-			clear()
-			throw error
+			session = null
+			remembered.clear_cookie()
+			val credentials = remembered.credentials() ?: throw error
+			return login(credentials.first, credentials.second, true, marks)
 		}
 	}
 
@@ -120,8 +135,10 @@ internal class JournalRepository(context: android.content.Context) {
 
 internal class AttestationState(context: android.content.Context) {
 	val repository = JournalRepository(context)
-	var restore_attempted = false
 	var snapshot: AttestationSnapshot? = null
+	var marks_snapshot: MarksSnapshot? = null
+	var marks_selected = 0
+	val attempted = BooleanArray(2)
 	var selected = 0
 	var loading = false
 	var error: String? = null

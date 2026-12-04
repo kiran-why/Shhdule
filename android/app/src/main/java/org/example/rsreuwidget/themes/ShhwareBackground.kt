@@ -1,16 +1,41 @@
 package org.example.rsreuwidget.themes
 
 import android.content.Context
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ColorFilter
 import android.graphics.Paint
 import android.graphics.PixelFormat
+import android.graphics.RectF
 import android.graphics.drawable.Drawable
+import org.example.rsreuwidget.R
+import org.example.rsreuwidget.settings.preferences
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
+private fun legacy_eyes_enabled(context: Context): Boolean {
+	val prefs = preferences(context)
+	return prefs.getInt("shhware_background_mode", if (prefs.getBoolean("shhware_pixel_background", false)) 1 else 0) in 1..4
+}
+
+
+
+internal fun shhware_web_enabled(context: Context): Boolean =
+	preferences(context).getBoolean("shhware_web_enabled", !legacy_eyes_enabled(context))
+
+
+
+internal fun shhware_eyes_enabled(context: Context): Boolean =
+	preferences(context).getBoolean("shhware_eyes_enabled", legacy_eyes_enabled(context))
+
+
+
 internal class ShhwareBackground(context: Context) : Drawable() {
+	private val show_web = shhware_web_enabled(context)
+	private val eyes = if (shhware_eyes_enabled(context)) BitmapFactory.decodeResource(context.resources, R.drawable.shhware_eye_background) else null
+	private val image_paint = Paint().apply { isFilterBitmap = false }
+	private val image_target = RectF()
 	private val density = context.resources.displayMetrics.density
 	private val paint = Paint().apply { color = 0x36FFFFFF }
 	private val left = make_web(listOf(43 to 0, 40 to 8, 31 to 19, 21 to 32, 8 to 41, 0 to 37),
@@ -65,7 +90,22 @@ internal class ShhwareBackground(context: Context) : Drawable() {
 
 
 	override fun draw(canvas: Canvas) {
+		if (bounds.isEmpty) return
+		canvas.save()
+		canvas.clipRect(bounds)
 		canvas.drawColor(Color.BLACK)
+		eyes?.let { bitmap ->
+			val scale = maxOf(bounds.width().toFloat() / bitmap.width, bounds.height().toFloat() / bitmap.height)
+			val width = bitmap.width * scale
+			val height = bitmap.height * scale
+			image_target.set(bounds.exactCenterX() - width / 2, bounds.exactCenterY() - height / 2,
+				bounds.exactCenterX() + width / 2, bounds.exactCenterY() + height / 2)
+			canvas.drawBitmap(bitmap, null, image_target, image_paint)
+		}
+		if (!show_web) {
+			canvas.restore()
+			return
+		}
 		val cell = (minOf(92f * density, bounds.width() * 0.26f) / 44f).roundToInt().coerceAtLeast(1).toFloat()
 		canvas.save()
 		canvas.translate(bounds.left.toFloat(), bounds.top.toFloat())
@@ -75,6 +115,7 @@ internal class ShhwareBackground(context: Context) : Drawable() {
 		canvas.translate(bounds.right.toFloat(), bounds.top.toFloat())
 		canvas.scale(-1f, 1f)
 		web(canvas, right, cell)
+		canvas.restore()
 		canvas.restore()
 	}
 

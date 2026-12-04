@@ -38,7 +38,7 @@ internal fun MainActivity.choose_themed_date(initial: LocalDate, on_select: (Loc
 					continue
 				}
 				val date = month.atDay(number)
-				cell(days, command(number.toString(), plain = true) {
+				cell(days, command(number.toString(), calendar_cell = true) {
 					dialog.dismiss()
 					on_select(date)
 				}.apply {
@@ -52,11 +52,11 @@ internal fun MainActivity.choose_themed_date(initial: LocalDate, on_select: (Loc
 			calendar.addView(days)
 		}
 	}
-	navigation.addView(command("◂◂", plain = true) { month = month.minusYears(1); refresh() }, LinearLayout.LayoutParams(dp(32), -2))
-	navigation.addView(command("◂", plain = true) { month = month.minusMonths(1); refresh() }, LinearLayout.LayoutParams(dp(32), -2))
+	navigation.addView(command("◂◂") { month = month.minusYears(1); refresh() }, LinearLayout.LayoutParams(dp(32), -2))
+	navigation.addView(command("◂") { month = month.minusMonths(1); refresh() }, LinearLayout.LayoutParams(dp(32), -2))
 	navigation.addView(heading, LinearLayout.LayoutParams(0, -2, 1f))
-	navigation.addView(command("▸", plain = true) { month = month.plusMonths(1); refresh() }, LinearLayout.LayoutParams(dp(32), -2))
-	navigation.addView(command("▸▸", plain = true) { month = month.plusYears(1); refresh() }, LinearLayout.LayoutParams(dp(32), -2))
+	navigation.addView(command("▸") { month = month.plusMonths(1); refresh() }, LinearLayout.LayoutParams(dp(32), -2))
+	navigation.addView(command("▸▸") { month = month.plusYears(1); refresh() }, LinearLayout.LayoutParams(dp(32), -2))
 	panel.addView(navigation)
 	panel.addView(calendar)
 	panel.addView(command(tr(this, "Cancel", "Отмена", "Annuler")) { dialog.dismiss() })

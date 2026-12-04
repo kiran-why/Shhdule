@@ -6,7 +6,6 @@ import android.os.Build
 import android.app.Dialog
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
-import android.graphics.drawable.GradientDrawable
 import android.text.InputType
 import android.view.View
 import android.view.Window
@@ -30,10 +29,6 @@ internal fun MainActivity.makeup_dialog(title: String): Pair<Dialog, LinearLayou
 	dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
 	val panel = LinearLayout(this).apply {
 		orientation = LinearLayout.VERTICAL
-		background = GradientDrawable().apply {
-			setColor(palette.background)
-			setStroke(dp(1).coerceAtLeast(1), border)
-		}
 		setPadding(dp(12), dp(6), dp(12), dp(12))
 		isFocusableInTouchMode = true
 	}
@@ -41,7 +36,11 @@ internal fun MainActivity.makeup_dialog(title: String): Pair<Dialog, LinearLayou
 	heading.addView(text(title, 16f), LinearLayout.LayoutParams(0, -2, 1f))
 	heading.addView(close_icon { dialog.dismiss() }, LinearLayout.LayoutParams(dp(44), dp(44)))
 	panel.addView(heading)
-	val scroller = ScrollView(this).apply { addView(panel) }
+	val scroller = ScrollView(this).apply {
+		background = dropdown_window_background()
+		foreground = dropdown_window_background(android.graphics.Color.TRANSPARENT)
+		addView(panel)
+	}
 	dialog.setContentView(scroller)
 	dialog.window?.apply {
 		setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
@@ -125,7 +124,7 @@ internal fun MainActivity.edit_makeup_slot(subjects: List<MakeupSubject>, subjec
 	date_field = browse_field("$date  ▾") {
 		choose_themed_date(date) { chosen_date ->
 			date = chosen_date
-			date_field.text = "$date  ▾"
+			date_field.text = action_label("$date  ▾")
 		}
 	}
 	exact.addView(date_field)

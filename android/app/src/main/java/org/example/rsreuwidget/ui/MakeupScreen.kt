@@ -113,12 +113,17 @@ internal fun MainActivity.render_makeups() {
 		})
 		content.addView(heading, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
 		if (subject.collapsed) continue
-		for (slot in subject.slots) {
-			content.addView(text(slot_label(slot), 14f))
-			if (slot.teacher.isNotBlank()) content.addView(text(slot.teacher, 13f, muted))
-			if (slot.room.isNotBlank()) content.addView(text("${tr(this, "Room", "Аудитория", "Salle")}: ${slot.room}", 13f, muted))
+		for ((slot_index, slot) in subject.slots.withIndex()) {
+			val last_slot = slot_index == subject.slots.lastIndex
 			val actions = row()
-			cell(actions, command(tr(this, "Add", "Добавить", "Ajouter")) { edit_makeup_slot(subjects, subject, null) })
+			if (last_slot) {
+				content.addView(text(slot_label(slot), 14f))
+				if (slot.teacher.isNotBlank()) content.addView(text(slot.teacher, 13f, muted))
+				if (slot.room.isNotBlank()) content.addView(text("${tr(this, "Room", "Аудитория", "Salle")}: ${slot.room}", 13f, muted))
+				cell(actions, command(tr(this, "+ Add session", "+ Добавить отработку", "+ Ajouter un rattrapage")) {
+					edit_makeup_slot(subjects, subject, null)
+				}.apply { gravity = android.view.Gravity.START or android.view.Gravity.CENTER_VERTICAL })
+			} else cell(actions, text(slot_label(slot), 14f))
 			actions.addView(subject_icon(org.example.rsreuwidget.R.drawable.makeup_edit, tr(this, "Edit", "Изменить", "Modifier")) { edit_makeup_slot(subjects, subject, slot) })
 			actions.addView(subject_icon(org.example.rsreuwidget.R.drawable.makeup_delete, tr(this, "Delete", "Удалить", "Supprimer")) {
 				confirm_makeup_delete(tr(this, "Delete this session?", "Удалить эту отработку?", "Supprimer ce rattrapage ?")) {
@@ -126,9 +131,15 @@ internal fun MainActivity.render_makeups() {
 				}
 			})
 			content.addView(actions)
-			rule(4)
+			if (!last_slot) {
+				if (slot.teacher.isNotBlank()) content.addView(text(slot.teacher, 13f, muted))
+				if (slot.room.isNotBlank()) content.addView(text("${tr(this, "Room", "Аудитория", "Salle")}: ${slot.room}", 13f, muted))
+				rule(4)
+			}
 		}
-		if (subject.slots.isEmpty()) content.addView(command(tr(this, "Add", "Добавить", "Ajouter")) { edit_makeup_slot(subjects, subject, null) })
+		if (subject.slots.isEmpty()) content.addView(command(tr(this, "+ Add session", "+ Добавить отработку", "+ Ajouter un rattrapage")) {
+			edit_makeup_slot(subjects, subject, null)
+		}.apply { gravity = android.view.Gravity.START or android.view.Gravity.CENTER_VERTICAL })
 		rule()
 	}
 	if (palette != ScheduleTheme.RSREU) theme_footer()
@@ -140,9 +151,12 @@ internal fun MainActivity.subject_icon(resource: Int, label: String, action: () 
 	setImageResource(resource)
 	setColorFilter(muted)
 	contentDescription = label
-	setPadding(dp(11), dp(11), dp(11), dp(11))
+	val compact = fonts.saved() == 2
+	val size = dp(44)
+	val pad = dp(if (compact) 14 else 13)
+	setPadding(pad, pad, pad, pad)
 	scaleType = ImageView.ScaleType.FIT_CENTER
-	layoutParams = LinearLayout.LayoutParams(dp(44), dp(44)).apply { gravity = android.view.Gravity.CENTER_VERTICAL }
+	layoutParams = LinearLayout.LayoutParams(size, size).apply { gravity = android.view.Gravity.CENTER_VERTICAL }
 	defaultFocusHighlightEnabled = false
 	isFocusable = true
 	setOnClickListener { action() }

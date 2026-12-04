@@ -11,8 +11,8 @@ internal fun heart_score(context: Context): Int {
 	return if (store.getString("week", "") == monday(today()).toString()) store.getInt("count", 0) else 0
 }
 
-internal fun record_heart(context: Context): Int {
-	val score = heart_score(context) + 1
+internal fun record_heart(context: Context, amount: Int = 1): Int {
+	val score = heart_score(context) + amount.coerceAtLeast(1)
 	score_store(context).edit().putString("week", monday(today()).toString()).putInt("count", score).apply()
 	return score
 }

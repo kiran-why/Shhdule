@@ -12,7 +12,7 @@ import org.example.rsreuwidget.schedule.MakeupSubject
 import org.example.rsreuwidget.schedule.cached_makeup_lessons
 import org.example.rsreuwidget.schedule.sources.rsreu.BrowseMode
 import org.example.rsreuwidget.settings.settings
-import org.example.rsreuwidget.settings.text_scale
+import org.example.rsreuwidget.settings.typography_scale
 import java.util.Locale
 
 internal data class MakeupSuggestions(val subjects: List<String>, val teachers: List<String>, val rooms: List<String>, val numbers: List<String>)
@@ -93,14 +93,13 @@ private class MakeupSuggestionAdapter(private val activity: MainActivity, privat
 internal fun MainActivity.makeup_input(value: String, candidates: List<String>): AutoCompleteTextView = AutoCompleteTextView(this).apply {
 	setSingleLine(true)
 	typeface = display_font
-	textSize = 15f * text_scale(this@makeup_input)
+	textSize = 15f * typography_scale(this@makeup_input, display_font)
 	gravity = Gravity.CENTER_VERTICAL
 	setTextColor(palette.primary)
-	background = android.graphics.drawable.ColorDrawable(palette.surface)
 	setHighlightColor(selection_background())
 	terminal_input_style(palette.primary)
 	threshold = 1
-	setDropDownBackgroundDrawable(android.graphics.drawable.ColorDrawable(palette.surface))
+	setDropDownBackgroundDrawable(dropdown_window_background())
 	val suggestions = MakeupSuggestionAdapter(this@makeup_input, candidates)
 	setAdapter(suggestions)
 	setText(value, false)

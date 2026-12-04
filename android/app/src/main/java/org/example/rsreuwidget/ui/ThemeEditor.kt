@@ -67,7 +67,7 @@ internal fun MainActivity.open_theme_editor(selected_id: String, on_saved: (Stri
 		primary = 0xFFE6E6E6.toInt(), muted = 0xFFAAAAAA.toInt(), accent = 0xFFB5B5B5.toInt())
 	var editing_id = selected_id.takeIf { it.startsWith("CUSTOM") && choices.any { choice -> choice.first == it } }
 	val initial = theme_json(editing_id?.let { custom_theme(this, it) } ?: blank)
-	val name = settings_input(initial.getString("name"), outlined = false)
+	val name = settings_input(initial.getString("name"))
 	val preview = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(8), dp(12), dp(8)) }
 	val preview_title = text("Shhdule", 18f)
 	val preview_card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(8), dp(4), dp(8), dp(4)) }
@@ -103,7 +103,7 @@ internal fun MainActivity.open_theme_editor(selected_id: String, on_saved: (Stri
 		val swatch = View(this)
 		swatches.add(swatch)
 		line.addView(swatch, LinearLayout.LayoutParams(dp(32), dp(32)).apply { marginEnd = dp(8) })
-		val field = settings_input(initial.getString(key), outlined = false)
+		val field = settings_input(initial.getString(key))
 		swatch.contentDescription = labels[index]
 		swatch.isFocusable = true
 		swatch.setOnClickListener { choose_theme_color(field) }

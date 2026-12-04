@@ -11,6 +11,8 @@ internal class NavigationSwipe(private val distance: Float, private val slop: Fl
 
 
 
+	fun cancel() { tracking = false }
+
 	fun matches(event: MotionEvent): Boolean {
 		when (event.actionMasked) {
 			MotionEvent.ACTION_DOWN -> {

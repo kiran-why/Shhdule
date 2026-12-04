@@ -42,12 +42,22 @@ internal fun MainActivity.show_diagnostics() {
 	panel.addView(command(getString(android.R.string.ok)) { dialog.dismiss() })
 	show_makeup_dialog(dialog, panel)
 	Thread {
+		fun label(state: String) = when (state) {
+			"ENQUEUED" -> tr(this, "scheduled / waiting", "запланировано / ожидает", "planifié / en attente")
+			"RUNNING" -> tr(this, "running now", "выполняется", "en cours")
+			"SUCCEEDED" -> tr(this, "finished successfully", "выполнено успешно", "terminé avec succès")
+			"FAILED" -> tr(this, "failed", "ошибка", "échec")
+			"CANCELLED" -> tr(this, "cancelled", "отменено", "annulé")
+			"BLOCKED" -> tr(this, "blocked", "заблокировано", "bloqué")
+			else -> state.lowercase()
+		}
 		val states = listOf("schedule-hourly", "widget-clock", "class-reminders").joinToString("\n") { name ->
 			val state = runCatching { WorkManager.getInstance(app).getWorkInfosForUniqueWork(name).get(5, TimeUnit.SECONDS)
-				.joinToString(", ") { it.state.name }.ifBlank { "not scheduled" } }.getOrDefault("unknown")
+				.joinToString(", ") { label(it.state.name) }.ifBlank { tr(this, "not scheduled", "не назначено", "non planifié") } }.getOrDefault(tr(this, "unknown", "неизвестно", "inconnu"))
 			"$name: $state"
 		}
-		runOnUiThread { if (dialog.isShowing && !isDestroyed) message.text = "$heading\n\n$states" }
+		val hint = tr(this, "ENQUEUED means the task is queued and waiting for Android conditions.", "ENQUEUED означает, что задача поставлена в очередь и ждёт условий Android.", "ENQUEUED signifie que la tâche attend les conditions Android.")
+		runOnUiThread { if (dialog.isShowing && !isDestroyed) message.text = "$heading\n\n$states\n\n$hint" }
 	}.start()
 }
 

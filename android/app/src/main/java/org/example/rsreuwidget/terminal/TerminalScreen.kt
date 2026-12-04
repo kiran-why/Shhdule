@@ -27,6 +27,7 @@ import org.example.rsreuwidget.ui.terminal_input_style
 
 internal class TerminalScreen(context: Context, private val font: Typeface, private val cat: CatView,
 	private val on_free: () -> Unit, private val on_exit: () -> Unit) : LinearLayout(context) {
+	private val font_scale = org.example.rsreuwidget.settings.typography_scale(context, font)
 	private val output = label("", 13f)
 	private val history = ScrollView(context)
 	private val display = FrameLayout(context)
@@ -66,7 +67,7 @@ internal class TerminalScreen(context: Context, private val font: Typeface, priv
 			imeOptions = EditorInfo.IME_ACTION_SEND or EditorInfo.IME_FLAG_NO_EXTRACT_UI
 			filters = arrayOf(InputFilter.LengthFilter(160))
 			typeface = font
-			textSize = 15f
+			textSize = 15f * font_scale
 			setTextColor(Color.WHITE)
 			terminal_input_style(Color.WHITE, show_prompt = false)
 			contentDescription = tr(context, "Command", "Команда", "Commande")
@@ -109,7 +110,7 @@ internal class TerminalScreen(context: Context, private val font: Typeface, priv
 
 	private fun label(value: String, size: Float): TextView = TextView(context).apply {
 		text = value
-		textSize = size
+		textSize = size * font_scale
 		typeface = font
 		setTextColor(Color.WHITE)
 	}
@@ -227,7 +228,7 @@ internal class TerminalScreen(context: Context, private val font: Typeface, priv
 			setOnClickListener { stop_matrix() }
 		}
 		panel.addView(rain, FrameLayout.LayoutParams(-1, -1))
-		panel.addView(button(tr(context, "q / stop", "q / выход", "q / arrêt"), 13f) { stop_matrix() }.apply {
+		panel.addView(button(org.example.rsreuwidget.ui.action_marker + " " + tr(context, "q / stop", "q / выход", "q / arrêt"), 13f) { stop_matrix() }.apply {
 			setBackgroundColor(Color.BLACK)
 		}, FrameLayout.LayoutParams(-1, dp(36), Gravity.BOTTOM))
 		history.visibility = View.GONE

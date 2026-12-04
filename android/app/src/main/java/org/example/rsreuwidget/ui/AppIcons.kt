@@ -17,6 +17,7 @@ import android.view.Gravity
 import org.example.rsreuwidget.R
 import org.example.rsreuwidget.MainActivity
 import org.example.rsreuwidget.settings.tr
+import org.example.rsreuwidget.settings.preferences
 import java.io.File
 import java.io.InputStream
 import java.net.HttpURLConnection
@@ -70,11 +71,42 @@ private fun MainActivity.pin_icon(id: String, icon: Icon) {
 
 
 
-private fun MainActivity.active_launcher_icon(): Int = launcher_aliases.indexOfFirst { alias ->
-	val state = packageManager.getComponentEnabledSetting(ComponentName(packageName, "$packageName.Launcher$alias"))
-	state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED ||
-		(alias == "Default" && state == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT)
-}.coerceAtLeast(0)
+private fun MainActivity.launcher_component(name: String) = ComponentName(packageName, "$packageName.Launcher$name")
+
+private fun MainActivity.active_launcher_icon(): Int {
+	val explicit = launcher_aliases.indexOfFirst {
+		packageManager.getComponentEnabledSetting(launcher_component(it)) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+	}
+	return explicit.coerceAtLeast(0)
+}
+
+private fun MainActivity.apply_launcher_icon(name: String) {
+	val ordered = listOf(name) + launcher_aliases.filterNot { it == name }
+	val changes = ordered.mapNotNull { alias ->
+		val component = launcher_component(alias)
+		val state = packageManager.getComponentEnabledSetting(component)
+		val enabled = state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED ||
+			(state == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT && alias == "Default")
+		if (enabled == (alias == name)) null else component to
+			if (alias == name) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+	}
+	if (changes.isEmpty()) return
+	if (android.os.Build.VERSION.SDK_INT >= 33) {
+		packageManager.setComponentEnabledSettings(changes.map { (component, state) ->
+			PackageManager.ComponentEnabledSetting(component, state, PackageManager.DONT_KILL_APP)
+		})
+	} else for ((component, state) in changes)
+		packageManager.setComponentEnabledSetting(component, state, PackageManager.DONT_KILL_APP)
+}
+
+internal fun MainActivity.restore_launcher_icon() {
+	val prefs = preferences(this)
+	val name = prefs.getString("launcher_alias", null)?.takeIf { it in launcher_aliases }
+		?: launcher_aliases[active_launcher_icon()]
+	runCatching { apply_launcher_icon(name) }.onSuccess {
+		if (!prefs.contains("launcher_alias")) prefs.edit().putString("launcher_alias", name).apply()
+	}.onFailure { android.util.Log.w("Shhdule", "Could not restore launcher alias", it) }
+}
 
 
 
@@ -88,7 +120,7 @@ internal fun MainActivity.app_icon_picker(): android.widget.TextView {
 	val labels = launcher_icon_labels()
 	val field = dropdown_field(labels[active_launcher_icon()])
 	field.setOnClickListener {
-		choose_app_icon { field.text = "▸ ${labels[active_launcher_icon()]}  ▾" }
+		choose_app_icon { field.text = action_label("${labels[active_launcher_icon()]}  ▾") }
 	}
 	return field
 }
@@ -96,12 +128,9 @@ internal fun MainActivity.app_icon_picker(): android.widget.TextView {
 
 
 private fun MainActivity.select_launcher_icon(name: String): Boolean {
-	val selected = ComponentName(packageName, "$packageName.Launcher$name")
 	val result = runCatching {
-		packageManager.setComponentEnabledSetting(selected, PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP)
-		for (other in launcher_aliases.filterNot { it == name }) {
-			packageManager.setComponentEnabledSetting(ComponentName(packageName, "$packageName.Launcher$other"), PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP)
-		}
+		apply_launcher_icon(name)
+		preferences(this).edit().putString("launcher_alias", name).apply()
 	}
 	Toast.makeText(this, if (result.isSuccess) tr(this,"Icon changed; launcher may take a moment", "Значок изменён; лаунчер может обновиться не сразу", "Icône modifiée ; actualisation du lanceur en attente") else tr(this,"Icon change failed","Не удалось сменить значок","Échec du changement d’icône"),Toast.LENGTH_LONG).show()
 	return result.isSuccess
@@ -137,7 +166,6 @@ internal fun MainActivity.choose_app_icon(on_changed: () -> Unit = {}) {
 	for ((choice, label) in choices.withIndex()) {
 		val active = choice == selected
 		val entry = row()
-		entry.addView(text(if (active) "▸" else " ", 14f), LinearLayout.LayoutParams(dp(18), -2))
 		if (choice < resources.size || choice == 5 && saved_preview != null) {
 			entry.addView(ImageView(this).apply {
 				if (choice < resources.size) setImageResource(resources[choice]) else setImageBitmap(saved_preview)
@@ -145,7 +173,7 @@ internal fun MainActivity.choose_app_icon(on_changed: () -> Unit = {}) {
 				setPadding(dp(4), dp(4), dp(4), dp(4))
 			}, LinearLayout.LayoutParams(dp(52), dp(52)))
 		}
-		val button = command(label, plain = true) {
+		val button = command(label, active = active) {
 			dialog.dismiss()
 			when (choice) {
 			in launcher_aliases.indices -> {
@@ -176,6 +204,8 @@ internal fun MainActivity.choose_app_icon(on_changed: () -> Unit = {}) {
 		}
 		}
 		button.gravity = Gravity.CENTER_VERTICAL
+		button.setTextColor(if (active) palette.primary else muted)
+		if (active) button.setTypeface(display_font, android.graphics.Typeface.BOLD)
 		entry.addView(button, LinearLayout.LayoutParams(0, -2, 1f))
 		entry.setOnClickListener { button.performClick() }
 		panel.addView(entry)

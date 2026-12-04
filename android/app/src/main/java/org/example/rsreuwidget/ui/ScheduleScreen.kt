@@ -125,15 +125,15 @@ internal fun MainActivity.render_schedule() {
 	cell(week_row, text(week_caption, 12f, if (current_week) palette.primary else muted).apply {
 		gravity = Gravity.CENTER
 	}, 2.4f)
-	cell(week_row, command("▸") { change_date(selected_date.plusWeeks(1)) }.apply { textSize = 20f }, 0.8f)
+	cell(week_row, command(action_marker) { change_date(selected_date.plusWeeks(1)) }.apply { textSize = 20f }, 0.8f)
 	content.addView(week_row)
 	section_gap(8)
 	val days = row()
 	for (index in 0..6) {
 		val date = week.plusDays(index.toLong())
 		val label = date.format(DateTimeFormatter.ofPattern("EEE", interface_locale(this))).replaceFirstChar { it.titlecase(interface_locale(this)) }
-		cell(days, command("${if (date == selected_date) "▾" else " "}\n$label\n${date.dayOfMonth}", plain = true) { change_date(date) }.apply {
-			textSize = 11f
+		cell(days, command("${if (date == selected_date) "▾" else " "}\n$label\n${date.dayOfMonth}", calendar_cell = true) { change_date(date) }.apply {
+			textSize = 11f * org.example.rsreuwidget.settings.typography_scale(this@render_schedule, display_font)
 			minHeight = dp(44)
 			setTextColor(if (date == selected_date) palette.primary else muted)
 			if (date == selected_date) setTypeface(display_font, android.graphics.Typeface.BOLD)
@@ -203,7 +203,7 @@ internal fun MainActivity.render_schedule() {
 		}
 		if (count > 0 && policy == 0) {
 			content.addView(command(if (finished_expanded) tr(this, "Hide finished ($count) ▴", "Свернуть прошедшие ($count) ▴", "Replier les cours terminés ($count) ▴")
-				else tr(this, "Finished classes ($count) ▾", "Прошедшие пары ($count) ▾", "Cours terminés ($count) ▾"), plain = true) {
+				else tr(this, "Finished classes ($count) ▾", "Прошедшие пары ($count) ▾", "Cours terminés ($count) ▾")) {
 				finished_expanded = !finished_expanded
 				render_schedule()
 			}.apply { gravity = android.view.Gravity.START or android.view.Gravity.CENTER_VERTICAL })

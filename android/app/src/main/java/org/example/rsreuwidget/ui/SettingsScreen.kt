@@ -6,12 +6,12 @@ import android.content.pm.PackageManager
 import android.Manifest
 
 import android.content.res.ColorStateList
-import android.graphics.drawable.ColorDrawable
 import android.view.ViewGroup
 import android.widget.ArrayAdapter
 import android.widget.AutoCompleteTextView
 import android.widget.EditText
 import org.example.rsreuwidget.settings.text_scale
+import org.example.rsreuwidget.settings.typography_scale
 import android.view.Gravity
 import android.view.View
 import android.widget.CheckBox
@@ -56,8 +56,8 @@ private class SettingsHeading(context: android.content.Context, val label: Strin
 
 private fun MainActivity.settings_section(label: String) {
 	content.addView(SettingsHeading(this, label).apply {
-		text = "$label  ▸"
-		textSize = 16f * org.example.rsreuwidget.settings.text_scale(this@settings_section)
+		text = action_label("$label  ▾")
+		textSize = 16f * typography_scale(this@settings_section, display_font)
 		typeface = display_font
 		setTextColor(palette.primary)
 		minHeight = dp(44)
@@ -73,7 +73,8 @@ private fun MainActivity.collapse_settings_sections(): List<LinearLayout> {
 	val children = List(content.childCount) { content.getChildAt(it) }
 	content.removeAllViews()
 	var group: LinearLayout? = null
-	for (child in children) {
+	for ((index, child) in children.withIndex()) {
+		if (child is SectionGap && group != null && children.getOrNull(index + 1) is SettingsLabel) continue
 		if (child is SettingsHeading) {
 			content.addView(child)
 			val panel = LinearLayout(this).apply {
@@ -87,9 +88,16 @@ private fun MainActivity.collapse_settings_sections(): List<LinearLayout> {
 			child.setOnClickListener {
 				val expanded = panel.visibility != View.VISIBLE
 				panel.visibility = if (expanded) View.VISIBLE else View.GONE
-				child.text = "${child.label}  ${if (expanded) "▾" else "▸"}"
+				child.text = action_label("${child.label}  ${if (expanded) "▴" else "▾"}")
 			}
-		} else (group ?: content).addView(child)
+		} else {
+			val parent = group ?: content
+			if (group != null && child is SettingsLabel) {
+				val params = (child.layoutParams as? LinearLayout.LayoutParams) ?: LinearLayout.LayoutParams(-1, -2)
+				params.topMargin = if (parent.childCount == 0) 0 else dp(12)
+				parent.addView(child, params)
+			} else parent.addView(child)
+		}
 	}
 	return sections
 }
@@ -99,7 +107,7 @@ private fun MainActivity.collapse_settings_sections(): List<LinearLayout> {
 private fun MainActivity.university_input_style(field: EditText) = with(field) {
 	setSingleLine(true)
 	typeface = display_font
-	textSize = 13f * text_scale(this@university_input_style)
+	textSize = 13f * typography_scale(this@university_input_style, display_font)
 	includeFontPadding = false
 	gravity = Gravity.CENTER_VERTICAL
 	setTextColor(palette.primary)
@@ -123,7 +131,7 @@ private fun MainActivity.faculty_input(initial: String): AutoCompleteTextView {
 				gravity = Gravity.CENTER_VERTICAL
 				includeFontPadding = false
 				setPadding(dp(8), dp(4), dp(8), dp(4))
-				setBackgroundColor(palette.surface)
+				setBackgroundColor(android.graphics.Color.TRANSPARENT)
 			}
 	}
 	return AutoCompleteTextView(this).apply {
@@ -132,7 +140,7 @@ private fun MainActivity.faculty_input(initial: String): AutoCompleteTextView {
 		setSingleLine(true)
 		hint = tr(this@faculty_input, "Faculty abbreviation", "Сокращение факультета", "Sigle de la faculté")
 		threshold = 1
-		setDropDownBackgroundDrawable(ColorDrawable(palette.surface))
+		setDropDownBackgroundDrawable(dropdown_window_background())
 		setAdapter(adapter)
 		setText(initial, false)
 	}
@@ -156,7 +164,7 @@ internal fun MainActivity.render_settings() {
 		hint = tr(this@render_settings, "Group number", "Номер группы", "Numéro du groupe")
 	}
 	val source_label = settings_label(tr(this, "HTTPS JSON URL ({group}, {week})", "HTTPS JSON URL ({group}, {week})", "URL JSON HTTPS ({group}, {week})"))
-	val source_input = settings_input(config.source_url, outlined = false).apply { hint = "https://example.org/schedule?group={group}&week={week}" }
+	val source_input = settings_input(config.source_url).apply { hint = "https://example.org/schedule?group={group}&week={week}" }
 	fun update_source_fields() {
 		faculty.visibility = if (selected_university != 0) View.GONE else View.VISIBLE
 		faculty_label.visibility = faculty.visibility
@@ -170,7 +178,7 @@ internal fun MainActivity.render_settings() {
 	section_gap(8)
 	settings_section(tr(this, "University and group", "Университет и группа", "Université et groupe"))
 	content.addView(settings_label(tr(this, "University", "Университет", "Université")))
-	content.addView(choice_row(listOf("Радик", "Политех", tr(this, "Custom", "Свой", "Perso.")), selected_university) {
+	content.addView(dropdown(listOf("Радик", "Политех", tr(this, "Custom", "Свой", "Perso.")), selected_university) {
 		selected_university = it
 		update_source_fields()
 		changed()
@@ -186,6 +194,7 @@ internal fun MainActivity.render_settings() {
 	val teachers = CheckBox(this).apply {
 		text = tr(this@render_settings, "Show teachers", "Показывать преподавателей", "Afficher les enseignants")
 		typeface = display_font
+		textSize = 14f * typography_scale(this@render_settings, display_font)
 		setTextColor(palette.primary)
 		buttonTintList = ColorStateList.valueOf(palette.accent)
 		minHeight = dp(44)
@@ -217,6 +226,7 @@ internal fun MainActivity.render_settings() {
 		text = tr(this@render_settings, "New theme every day", "Новая тема каждый день", "Un thème par jour")
 		setTextColor(palette.primary)
 		typeface = display_font
+		textSize = 14f * typography_scale(this@render_settings, display_font)
 		buttonTintList = ColorStateList.valueOf(palette.accent)
 		isChecked = preferences(this@render_settings).getBoolean("daily_theme", false)
 	}
@@ -238,16 +248,27 @@ internal fun MainActivity.render_settings() {
 		preview.typeface = fonts.load(selected_font)
 		changed()
 	}, LinearLayout.LayoutParams(-1, dp(44)))
-	extra.render_text_options()
+	extra.render_text_options(preview)
 	content.addView(preview)
 	section_gap(8)
 	settings_section(tr(this, "Pets", "Питомцы", "Compagnons"))
 	extra.render_pets()
 	settings_section(tr(this, "Navigation and menu", "Навигация и меню", "Navigation et menu"))
 	extra.render_navigation()
+	content.addView(settings_label(tr(this, "Menu icons", "Иконки меню", "Icônes du menu")))
+	content.addView(dropdown(listOf(
+		tr(this, "Student", "Студенческие", "Étudiantes"),
+		tr(this, "Classic", "Стандартные", "Classiques")
+	), if (preferences(this).getBoolean("student_menu_icons", true)) 0 else 1) { index ->
+		preferences(this).edit().putBoolean("student_menu_icons", index == 0).apply()
+	}, LinearLayout.LayoutParams(-1, dp(44)))
+	section_gap(8)
+	content.addView(command(tr(this, "Menu names", "Названия пунктов меню", "Noms du menu")) { edit_menu_names() }.align_settings_action())
+	section_gap(8)
 	fun menu_toggle(label: String, enabled: Boolean): CheckBox = CheckBox(this).apply {
 		text = label
 		typeface = display_font
+		textSize = 14f * typography_scale(this@render_settings, display_font)
 		setTextColor(palette.primary)
 		buttonTintList = ColorStateList.valueOf(palette.accent)
 		minHeight = dp(44)
@@ -305,6 +326,7 @@ internal fun MainActivity.render_settings() {
 		for ((key, toggle) in extra_menu_options) menu_preferences.putBoolean("menu_$key", toggle.isChecked)
 		menu_preferences.apply()
 		extra.save()
+		faculty.setDropDownBackgroundDrawable(dropdown_window_background())
 		val language = listOf("en", "ru", "fr")[selected_language]
 		save_settings(this, new_config, teachers.isChecked, language)
 		interface_font = fonts.load(selected_font)

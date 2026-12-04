@@ -116,11 +116,10 @@ internal fun MainActivity.render_browse_controls() {
 
 
 
-internal fun MainActivity.browse_field(label: String, action: () -> Unit): TextView = command(label, plain = true, action = action).apply {
+internal fun MainActivity.browse_field(label: String, action: () -> Unit): TextView = command(label, action = action).apply {
 	gravity = Gravity.CENTER_VERTICAL
 	minHeight = dp(44)
 	setPadding(dp(10), dp(6), dp(10), dp(6))
-	background = null
 	layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) }
 }
 

@@ -9,7 +9,7 @@ import org.example.rsreuwidget.games.GameBoard
 import org.example.rsreuwidget.settings.tr
 
 internal fun MainActivity.render_games() {
-	val names = listOf(tr(this,"Snake","Змейка","Serpent"), "Tetris", "Breakout")
+	val names = listOf(tr(this,"Snake","Змейка","Serpent"), tr(this,"Tetris","Тетрис","Tetris"), tr(this,"Breakout","Арканоид","Casse-briques"))
 	content.addView(text(tr(this,"Offline arcade","Офлайн-аркады","Arcade hors ligne"), 14f, muted))
 	for ((mode, name) in names.withIndex()) content.addView(command(name) { open_game(mode,name) })
 }
@@ -27,6 +27,11 @@ private fun MainActivity.open_game(mode: Int, name: String) {
 			val size = minOf(width.toFloat()/game.columns,height.toFloat()/game.rows)
 			val left = (width-size*game.columns)/2
 			val top = (height-size*game.rows)/2
+			paint.style = Paint.Style.STROKE
+			paint.strokeWidth = 2f
+			paint.color = border
+			canvas.drawRect(left, top, left + size * game.columns, top + size * game.rows, paint)
+			paint.style = Paint.Style.FILL
 			for ((i,value) in game.frame().withIndex()) {
 				paint.color = colors[value]
 				val x = left+i%game.columns*size; val y = top+i/game.columns*size
@@ -51,7 +56,7 @@ private fun MainActivity.open_game(mode: Int, name: String) {
 		override fun run() {
 			if (!dialog.isShowing) return
 			if (!paused && foreground && dialog.window?.decorView?.hasWindowFocus() == true) { game.step(); update() }
-			board.postDelayed(this, if (mode == 1) 550L else if (mode == 0) 180L else 95L)
+			board.postDelayed(this, if (mode == 1) 700L else if (mode == 0) 240L else 135L)
 		}
 	}
 	dialog.setOnDismissListener { board.removeCallbacks(tick) }

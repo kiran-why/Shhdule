@@ -9,6 +9,22 @@ import org.example.rsreuwidget.settings.tr
 
 internal fun MainActivity.render_qa() {
 	val entries = listOf(
+		tr(this, "How do I find rooms free during a class?", "Как найти свободные аудитории на определённой паре?", "Comment trouver les salles libres pendant un cours ?") to tr(this,
+			"Choose the day and building on the Rooms screen. Open Find free rooms and select By class or By time. Search checks rooms in batches. Unknown or unpublished schedules are not treated as free.",
+			"Выберите день и корпус в разделе «Аудитории». Откройте «Найти свободные аудитории» и выберите поиск по паре или времени. Аудитории проверяются порциями. Неизвестное или неопубликованное расписание не считается свободным.",
+			"Choisissez le jour et le bâtiment dans Salles. Ouvrez Trouver des salles libres et choisissez par cours ou par horaire. Les salles sont vérifiées par lots. Un emploi du temps inconnu ou non publié ne signifie pas que la salle est libre."),
+		tr(this, "Can I hide widget pets?", "Можно ли скрыть питомцев на виджетах?", "Puis-je masquer les compagnons sur les widgets ?") to tr(this,
+			"Widget pets are disabled by default. Enable Show pets on widgets (experimental) in Settings → Widgets. This does not change the pet inside the app. Widget animations are finite loops and depend on the launcher.",
+			"По умолчанию питомцы на виджетах выключены. Их можно включить в разделе «Настройки → Виджеты → Показывать питомцев на виджетах (экспериментально)». Питомец внутри приложения не изменится. Анимация виджетов циклическая и зависит от лаунчера.",
+			"Les compagnons sont désactivés par défaut sur les widgets. Activez Afficher les compagnons sur les widgets (expérimental) dans Paramètres → Widgets. Le compagnon dans l’application ne change pas. L’animation est cyclique et dépend du lanceur."),
+		tr(this, "What does ENQUEUED mean in diagnostics?", "Что значит ENQUEUED в диагностике?", "Que signifie ENQUEUED dans le diagnostic ?") to tr(this,
+			"It is not a bug by itself. ENQUEUED means Android has accepted the background task and will run it when the required conditions are met.",
+			"Это не ошибка само по себе. ENQUEUED означает, что Android принял фоновую задачу и запустит её, когда будут выполнены нужные условия.",
+			"Ce n’est pas un bug en soi. ENQUEUED signifie qu’Android a accepté la tâche et l’exécutera quand les conditions seront réunies."),
+		tr(this, "How do updates work now?", "Как теперь работают обновления?", "Comment fonctionnent désormais les mises à jour ?") to tr(this,
+			"The release manager loads data from GitHub each time you open it, shows the release title and tag, and lets you refresh the list manually without closing the window.",
+			"Менеджер версий загружает данные с GitHub при каждом открытии, показывает название релиза и тег, а также позволяет вручную обновить список без закрытия окна.",
+			"Le gestionnaire de versions charge GitHub à chaque ouverture, affiche le titre du release et le tag, et permet une actualisation manuelle sans fermer la fenêtre."),
 		tr(this, "How can I customize the appearance?", "Как настроить внешний вид приложения?", "Comment personnaliser l’apparence de l’application ?") to tr(this,
 			"Make Shhdule your own: in Settings → Interface, choose a theme, font, text size or app icon. Use the theme editor to create your own palette. The Pets and Navigation and menu settings let you choose which companions and optional sections are visible.",
 			"Настройте Shhdule под себя: в разделе «Настройки → Интерфейс» можно изменить тему, шрифт, размер текста и значок приложения. В конструкторе тем можно создать собственную цветовую схему. В разделах «Питомцы» и «Навигация и меню» можно выбрать, какие элементы будут отображаться.",
@@ -43,7 +59,7 @@ internal fun MainActivity.render_qa() {
 		heading = browse_field("$question  ▾") {
 			val expanded = body.visibility != View.VISIBLE
 			body.visibility = if (expanded) View.VISIBLE else View.GONE
-			heading.text = "$question  ${if (expanded) "▴" else "▾"}"
+			heading.text = action_label("$question  ${if (expanded) "▴" else "▾"}")
 		}
 		heading.setPadding(dp(2), dp(2), dp(2), dp(2))
 		heading.includeFontPadding = false

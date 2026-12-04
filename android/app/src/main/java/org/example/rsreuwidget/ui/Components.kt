@@ -1,7 +1,8 @@
 package org.example.rsreuwidget.ui
 
-import org.example.rsreuwidget.settings.text_scale
+import org.example.rsreuwidget.settings.typography_scale
 import org.example.rsreuwidget.settings.cats_enabled
+import org.example.rsreuwidget.settings.preferences
 
 import android.app.Dialog
 import android.content.Intent
@@ -11,7 +12,6 @@ import android.view.Window
 import android.view.WindowManager
 import android.widget.ListView
 import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.text.SpannableString
 import android.text.Spanned
@@ -40,7 +40,7 @@ internal fun MainActivity.dp(value: Int): Int = (value * resources.displayMetric
 
 internal fun MainActivity.text(value: String, size: Float = 14f, color: Int = palette.primary): TextView = TextView(this).apply {
 	text = value
-	textSize = size * text_scale(this@text)
+	textSize = size * typography_scale(this@text, display_font)
 	typeface = display_font
 	setTextColor(color)
 	setPadding(0, dp(4), 0, dp(4))
@@ -50,13 +50,18 @@ internal fun MainActivity.text(value: String, size: Float = 14f, color: Int = pa
 
 internal fun MainActivity.row(): LinearLayout = LinearLayout(this).apply {
 	orientation = LinearLayout.HORIZONTAL
+	isBaselineAligned = false
 	gravity = Gravity.CENTER_VERTICAL
 }
 
 
 
+internal class SectionGap(context: android.content.Context) : View(context)
+
+
+
 internal fun MainActivity.section_gap(height: Int = 12) {
-	content.addView(View(this), LinearLayout.LayoutParams(-1, dp(height)))
+	content.addView(SectionGap(this), LinearLayout.LayoutParams(-1, dp(height)))
 }
 
 
@@ -69,15 +74,23 @@ internal fun MainActivity.rule(top_margin: Int = 8) {
 
 
 
-internal fun MainActivity.command(value: String, active: Boolean = false, plain: Boolean = false, action: () -> Unit): TextView = text(value, 13f).apply {
+internal const val action_marker = "▸"
+
+
+
+internal fun MainActivity.action_label(value: String): String = "$action_marker " + value.removePrefix("▸ ").removePrefix("> ")
+
+
+
+internal fun MainActivity.command(value: String, active: Boolean = false, calendar_cell: Boolean = false, action: () -> Unit): TextView = text(value, 13f).apply {
+	val navigation = value.isNotBlank() && value.all { it in "◂▸<>▾▴ " }
 	gravity = Gravity.CENTER
 	minHeight = dp(44)
-	setPadding(dp(2), dp(4), dp(2), dp(4))
-	if (active && plain) {
-		text = "▸ " + text
-		isSelected = true
-	}
+	minimumHeight = dp(44)
+	setPadding(dp(4), dp(6), dp(4), dp(6))
+	text = if (navigation || calendar_cell) value else action_label(value)
 	background = null
+	isSelected = active
 	defaultFocusHighlightEnabled = false
 	isClickable = true
 	isFocusable = true
@@ -115,7 +128,7 @@ internal fun MainActivity.header() {
 	val show_logo = palette == ScheduleTheme.SHHWARE && org.example.rsreuwidget.settings.preferences(this).getBoolean("show_logo", true)
 	if (show_logo)
 		top.addView(logo, FrameLayout.LayoutParams(dp(44), dp(44), Gravity.END or Gravity.CENTER_VERTICAL))
-	val corner = if (settings_open) command("◂", plain = true) { onBackPressed() }.apply {
+	val corner = if (settings_open) command("◂") { onBackPressed() }.apply {
 		textSize = 24f
 		contentDescription = tr(this@header, "Back", "Назад", "Retour")
 	} else ImageView(this).apply {
@@ -173,15 +186,18 @@ internal fun MainActivity.note_view(note: String): TextView {
 
 
 
-internal fun MainActivity.field_background(active: Boolean = false): GradientDrawable = GradientDrawable().apply {
-	setColor(if (active) palette.selected else palette.surface)
-	setStroke(dp(1).coerceAtLeast(1), muted)
-}
+internal class SettingsLabel(context: android.content.Context) : TextView(context)
 
 
 
-internal fun MainActivity.settings_label(value: String): TextView = text(value, 12f, muted).apply {
+internal fun MainActivity.settings_label(value: String): TextView = SettingsLabel(this).apply {
+	text = value
+	textSize = 12f * typography_scale(this@settings_label, display_font)
+	typeface = display_font
+	setTextColor(palette.primary)
 	includeFontPadding = false
+	setTypeface(display_font, Typeface.BOLD)
+	alpha = 0.82f
 	setPadding(0, dp(4), 0, dp(2))
 }
 
@@ -203,9 +219,10 @@ internal fun MainActivity.choice_row(items: List<String>, selected: Int, on_sele
 		buttons.forEachIndexed { position, button ->
 			val active = position == index
 			button.isSelected = active
-			button.text = (if (active) "▸ " else "  ") + items[position]
+			button.text = action_label(items[position])
 			button.background = null
-			button.setTextColor(palette.primary)
+			button.setTextColor(if (active) palette.primary else muted)
+			button.setTypeface(display_font, if (active) Typeface.BOLD else Typeface.NORMAL)
 		}
 	}
 
@@ -224,27 +241,42 @@ internal fun MainActivity.choice_row(items: List<String>, selected: Int, on_sele
 
 
 
-internal fun MainActivity.settings_input(value: String, outlined: Boolean = true): EditText = EditText(this).apply {
+internal fun MainActivity.settings_input(value: String): EditText = EditText(this).apply {
 	setSingleLine(true)
 	typeface = display_font
-	textSize = 15f * text_scale(this@settings_input)
+	textSize = 15f * typography_scale(this@settings_input, display_font)
 	gravity = Gravity.CENTER_VERTICAL
 	setTextColor(palette.primary)
+	setHintTextColor(muted)
 	setText(value)
 	minHeight = dp(44)
 	minimumHeight = dp(44)
 	setPadding(dp(10), 0, dp(10), 0)
-	background = if (outlined) field_background() else ColorDrawable(palette.surface)
 	setHighlightColor(selection_background())
 	terminal_input_style(palette.primary)
 }
 
 
 
-internal fun MainActivity.dropdown_field(label: String): TextView = text("▸ $label  ▾", 15f).apply {
+internal fun MainActivity.dropdown_window_background(fill: Int = palette.background): android.graphics.drawable.GradientDrawable {
+	val inset = dp(1).coerceAtLeast(1)
+	return object : android.graphics.drawable.GradientDrawable() {
+		override fun getPadding(padding: android.graphics.Rect): Boolean {
+			padding.set(inset, inset, inset, inset)
+			return true
+		}
+	}.apply {
+		setColor(fill)
+		setStroke(inset, 0xFF808080.toInt())
+	}
+}
+
+
+
+internal fun MainActivity.dropdown_field(label: String): TextView = text(action_label("$label  ▾"), 15f).apply {
 	minHeight = dp(44)
 	gravity = Gravity.CENTER_VERTICAL
-	setPadding(dp(10), 0, dp(10), 0)
+	setPadding(dp(10), dp(6), dp(10), dp(6))
 	background = null
 	isClickable = true
 	isFocusable = true
@@ -259,19 +291,24 @@ internal fun MainActivity.dropdown(items: List<String>, initial: Int, fonts: Boo
 		val adapter = object : ArrayAdapter<String>(this, android.R.layout.simple_list_item_1, items) {
 			override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
 				val active = position == selected
-				return text((if (active) "▸ " else "  ") + items[position], 15f,
-					palette.primary).apply {
+				return text(action_label(items[position]), 15f,
+					if (active) palette.primary else muted).apply {
 					gravity = Gravity.CENTER_VERTICAL
 					minHeight = dp(44)
 					setPadding(dp(10), 0, dp(10), 0)
-					setBackgroundColor(palette.surface)
-					if (fonts) typeface = this@dropdown.fonts.load(position)
+					setBackgroundColor(Color.TRANSPARENT)
+					if (fonts) {
+						typeface = this@dropdown.fonts.load(position)
+						textSize = 15f * typography_scale(this@dropdown, typeface)
+					}
+					isSelected = active
+					if (active) setTypeface(typeface, Typeface.BOLD)
 				}
 			}
 		}
 		fun select(position: Int) {
 			selected = position
-			field.text = "▸ ${items[selected]}  ▾"
+			field.text = action_label("${items[selected]}  ▾")
 			on_select(position)
 		}
 		if (scroll_dialog) {
@@ -281,7 +318,11 @@ internal fun MainActivity.dropdown(items: List<String>, initial: Int, fonts: Boo
 				this.adapter = adapter
 				divider = null
 				dividerHeight = 0
-				background = ColorDrawable(palette.surface)
+				background = dropdown_window_background()
+				foreground = dropdown_window_background(android.graphics.Color.TRANSPARENT)
+				val inset = dp(1).coerceAtLeast(1)
+				setPadding(inset, inset, inset, inset)
+				clipToPadding = true
 				selector = ColorDrawable(selection_background())
 				overScrollMode = View.OVER_SCROLL_NEVER
 				setOnItemClickListener { _, _, position, _ ->
@@ -305,7 +346,7 @@ internal fun MainActivity.dropdown(items: List<String>, initial: Int, fonts: Boo
 			popup.anchorView = field
 			popup.width = field.width
 			popup.isModal = true
-			popup.setBackgroundDrawable(ColorDrawable(palette.surface))
+			popup.setBackgroundDrawable(dropdown_window_background())
 			popup.setListSelector(ColorDrawable(selection_background()))
 			popup.setAdapter(adapter)
 			popup.setOnItemClickListener { _, _, position, _ ->
