@@ -1,0 +1,19 @@
+KaTeX Font Software — attribution and license notice
+
+This distribution includes the KaTeX mathematical font files bundled with
+RaTeX Android 0.1.15. They are unmodified binaries from the KaTeX project:
+https://github.com/KaTeX/KaTeX
+
+These font files are NOT licensed under the MIT License in ratex-mit.txt.
+They are licensed under the SIL Open Font License, Version 1.1.
+
+Copyright and license notice from the font metadata (each face uses its own
+Reserved Font Name, for example KaTeX_Main):
+Copyright (c) 2009-2010, Design Science, Inc. (<www.mathjax.org>)
+Copyright (c) 2014-2018 Khan Academy (<www.khanacademy.org>),
+with Reserved Font Name KaTeX_Main.
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is available with a FAQ at: http://scripts.sil.org/OFL
+
+See SIL-OFL-1.1.txt for the full license text.
+Upstream notice: https://github.com/erweixin/RaTeX/blob/v0.1.15/licenses/KaTeX-fonts-NOTICE.txt

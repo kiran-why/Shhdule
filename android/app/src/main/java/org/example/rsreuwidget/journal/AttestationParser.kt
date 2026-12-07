@@ -9,6 +9,12 @@ internal data class AttestationSnapshot(val semesters: List<AttestationSemester>
 
 internal class JournalFormatException : Exception()
 internal class JournalLoginException : Exception()
+internal class JournalAccessException : Exception()
+
+
+
+internal fun is_journal_login_page(document: Document): Boolean =
+	document.selectFirst("form[name=auth_login], form[action*=login], input[name=password][type=password]") != null
 
 
 
@@ -35,7 +41,7 @@ private fun parse_table(table: Element, title: String): AttestationSemester {
 
 
 internal fun parse_attestation(document: Document): AttestationSnapshot {
-	if (document.selectFirst("form[name=auth_login]") != null) throw JournalLoginException()
+	if (is_journal_login_page(document)) throw JournalLoginException()
 	val root = document.selectFirst(".student-attestation") ?: throw JournalFormatException()
 	val titles = root.select(".slides-wrap.semesters > .slide")
 	val slides = root.select(".slides-wrap.marks > .slide")

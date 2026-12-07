@@ -24,6 +24,8 @@ internal fun menu_section_enabled(context: Context, section: String): Boolean =
 internal class CatalogState<T>(var entries: List<T>) {
 	var loading = false
 	var failed = false
+	var error = ""
+	var retained = false
 	var attempted = false
 	var query = ""
 	var filter = 0

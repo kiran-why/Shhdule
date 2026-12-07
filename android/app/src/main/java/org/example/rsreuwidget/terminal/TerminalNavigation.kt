@@ -18,6 +18,7 @@ internal fun MainActivity.open_terminal() {
 	schedule_scroll_y = scroll.scrollY
 	(cat.parent as? ViewGroup)?.removeView(cat)
 	scroll.visibility = View.GONE
+	ai_toolbar.visibility = View.GONE
 	previous_soft_input_mode = window.attributes.softInputMode
 	window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
 	val screen = TerminalScreen(this, interface_font, cat, {

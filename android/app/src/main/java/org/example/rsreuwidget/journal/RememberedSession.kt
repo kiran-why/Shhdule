@@ -20,11 +20,16 @@ internal class RememberedSession(context: Context) {
 
 
 	fun save_credentials(login: String, password: String): Boolean = runCatching {
+		val plain = org.json.JSONArray().put(login).put(password).toString().toByteArray(Charsets.UTF_8)
 		val cipher = Cipher.getInstance("AES/GCM/NoPadding")
 		cipher.init(Cipher.ENCRYPT_MODE, key(true) ?: error("Keystore unavailable"))
-		val data = cipher.doFinal(org.json.JSONArray().put(login).put(password).toString().toByteArray(Charsets.UTF_8))
-		store.edit().putString("credentials", Base64.encodeToString(data, Base64.NO_WRAP))
-			.putString("credentials_iv", Base64.encodeToString(cipher.iv, Base64.NO_WRAP)).commit()
+		try {
+			val encrypted = cipher.doFinal(plain)
+			store.edit().putString("credentials", Base64.encodeToString(encrypted, Base64.NO_WRAP))
+				.putString("credentials_iv", Base64.encodeToString(cipher.iv, Base64.NO_WRAP)).commit()
+		} finally {
+			plain.fill(0)
+		}
 	}.getOrDefault(false)
 
 
@@ -33,10 +38,15 @@ internal class RememberedSession(context: Context) {
 		if (!store.contains("credentials")) return null
 		return runCatching {
 			val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-			cipher.init(Cipher.DECRYPT_MODE, key(false) ?: error("Missing key"), GCMParameterSpec(128, Base64.decode(store.getString("credentials_iv", ""), Base64.NO_WRAP)))
+			cipher.init(Cipher.DECRYPT_MODE, key(false) ?: error("Missing key"),
+				GCMParameterSpec(128, Base64.decode(store.getString("credentials_iv", ""), Base64.NO_WRAP)))
 			val data = cipher.doFinal(Base64.decode(store.getString("credentials", ""), Base64.NO_WRAP))
-			val values = org.json.JSONArray(data.toString(Charsets.UTF_8))
-			values.getString(0) to values.getString(1)
+			try {
+				val values = org.json.JSONArray(data.toString(Charsets.UTF_8))
+				values.getString(0) to values.getString(1)
+			} finally {
+				data.fill(0)
+			}
 		}.getOrNull()
 	}
 
@@ -54,7 +64,8 @@ internal class RememberedSession(context: Context) {
 		if (!create) return null
 		return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore").apply {
 			init(KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
-				.setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build())
+				.setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+				.setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build())
 		}.generateKey()
 	}
 
@@ -62,13 +73,18 @@ internal class RememberedSession(context: Context) {
 
 	fun save(cookie: HttpCookie): Boolean = runCatching {
 		require(cookie.name == "PHPSESSID" && !cookie.hasExpired())
+		val plain = cookie.value.toByteArray(Charsets.UTF_8)
 		val cipher = Cipher.getInstance("AES/GCM/NoPadding")
 		cipher.init(Cipher.ENCRYPT_MODE, key(true) ?: error("Keystore unavailable"))
-		val data = cipher.doFinal(cookie.value.toByteArray(Charsets.UTF_8))
-		val lifetime = if (cookie.maxAge < 0) 7L * 86400 else minOf(cookie.maxAge, 7L * 86400)
-		store.edit().putString("session", Base64.encodeToString(data, Base64.NO_WRAP))
-			.putString("iv", Base64.encodeToString(cipher.iv, Base64.NO_WRAP))
-			.putLong("expires", System.currentTimeMillis() + lifetime * 1000).commit()
+		try {
+			val encrypted = cipher.doFinal(plain)
+			val lifetime = if (cookie.maxAge < 0) 7L * 86400 else minOf(cookie.maxAge, 7L * 86400)
+			store.edit().putString("session", Base64.encodeToString(encrypted, Base64.NO_WRAP))
+				.putString("iv", Base64.encodeToString(cipher.iv, Base64.NO_WRAP))
+				.putLong("expires", System.currentTimeMillis() + lifetime * 1000).commit()
+		} finally {
+			plain.fill(0)
+		}
 	}.getOrDefault(false)
 
 
@@ -79,9 +95,15 @@ internal class RememberedSession(context: Context) {
 			val remaining = (store.getLong("expires", 0) - System.currentTimeMillis()) / 1000
 			require(remaining > 0)
 			val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-			cipher.init(Cipher.DECRYPT_MODE, key(false) ?: error("Missing key"), GCMParameterSpec(128, Base64.decode(store.getString("iv", ""), Base64.NO_WRAP)))
-			val value = cipher.doFinal(Base64.decode(store.getString("session", ""), Base64.NO_WRAP)).toString(Charsets.UTF_8)
-			HttpCookie("PHPSESSID", value).apply { path = "/"; secure = true; isHttpOnly = true; maxAge = remaining; version = 0 }
+			cipher.init(Cipher.DECRYPT_MODE, key(false) ?: error("Missing key"),
+				GCMParameterSpec(128, Base64.decode(store.getString("iv", ""), Base64.NO_WRAP)))
+			val data = cipher.doFinal(Base64.decode(store.getString("session", ""), Base64.NO_WRAP))
+			try {
+				val value = data.toString(Charsets.UTF_8)
+				HttpCookie("PHPSESSID", value).apply { path = "/"; secure = true; isHttpOnly = true; maxAge = remaining; version = 0 }
+			} finally {
+				data.fill(0)
+			}
 		}.getOrNull()
 		if (result == null) clear_cookie()
 		return result

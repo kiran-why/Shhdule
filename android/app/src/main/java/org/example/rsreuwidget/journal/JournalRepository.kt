@@ -40,7 +40,8 @@ internal class JournalRepository(context: android.content.Context) {
 			val response = request(client, url).method(Connection.Method.GET).execute()
 			when (response.statusCode()) {
 				301, 302, 303, 307, 308 -> url = portal_url(url, response.header("Location") ?: throw JournalFormatException())
-				401, 403 -> throw JournalLoginException()
+				401 -> throw JournalLoginException()
+				403 -> throw JournalAccessException()
 				200 -> return response.parse()
 				else -> throw IOException("Portal HTTP error")
 			}
@@ -56,7 +57,7 @@ internal class JournalRepository(context: android.content.Context) {
 
 
 
-	fun login(login: String, password: String, remember: Boolean = false, marks: Boolean = false): JournalResult {
+	fun login(login: String, password: String, remember: Boolean = true, marks: Boolean = false): JournalResult {
 		val client = Jsoup.newSession().timeout(30000).maxBodySize(4 * 1024 * 1024)
 		val page = get_document(client, journal_home)
 		val form = page.selectFirst("form[name=auth_login]") ?: throw JournalFormatException()
@@ -79,7 +80,8 @@ internal class JournalRepository(context: android.content.Context) {
 				val target = portal_url(destination, response.header("Location") ?: throw JournalFormatException())
 				if (URI(target).path != "/disciplines") throw JournalLoginException()
 			}
-			200, 401, 403 -> throw JournalLoginException()
+			200, 401 -> throw JournalLoginException()
+			403 -> throw JournalAccessException()
 			else -> throw IOException("Portal HTTP error")
 		}
 		session = client
@@ -100,7 +102,12 @@ internal class JournalRepository(context: android.content.Context) {
 		val client = session ?: run {
 			val cookie = remembered.read() ?: run {
 				val credentials = remembered.credentials() ?: throw JournalLoginException()
-				return login(credentials.first, credentials.second, true, marks)
+				return try {
+					login(credentials.first, credentials.second, true, marks)
+				} catch (error: JournalLoginException) {
+					remembered.clear()
+					throw error
+				}
 			}
 			Jsoup.newSession().timeout(30000).maxBodySize(4 * 1024 * 1024).also {
 				it.cookieStore().add(URI(journal_home), cookie)
@@ -119,7 +126,12 @@ internal class JournalRepository(context: android.content.Context) {
 			session = null
 			remembered.clear_cookie()
 			val credentials = remembered.credentials() ?: throw error
-			return login(credentials.first, credentials.second, true, marks)
+			return try {
+				login(credentials.first, credentials.second, true, marks)
+			} catch (login_error: JournalLoginException) {
+				remembered.clear()
+				throw login_error
+			}
 		}
 	}
 

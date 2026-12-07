@@ -24,3 +24,25 @@ local.properties
 
 # Obsolete updates
 /shh-schedule-*-update/
+
+# Local development material (not part of public source release)
+/gpt/
+/student-icons/
+/tux-refined/
+/eyes-backgrounds/
+/softpaw-art/
+/asset-error.txt
+/shhdule-patch-*.zip
+*.p12
+*.pfx
+*.pem
+*.key
+.env
+.env.*
+__pycache__/
+
+/update-shhdule.cmd
+/update-shhdule.ps1
+/docs/releases/1.2.0.md
+
+/scripts/publish.sh

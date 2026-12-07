@@ -9,7 +9,7 @@ internal fun sounds_enabled(context: Context) = preferences(context).getBoolean(
 internal fun cat_chaos_enabled(context: Context): Boolean {
 	return org.example.rsreuwidget.themes.schedule_theme(context).name == "SOFTPAW" && preferences(context).getBoolean("heart_catch_chaos", false)
 }
-internal fun background_enabled(context: Context) = preferences(context).getBoolean("background_enabled", org.example.rsreuwidget.themes.schedule_theme(context).name in listOf("JUNGLE","AQUATIC","WINTER","SPACE","DESERT"))
+internal fun background_enabled(context: Context) = preferences(context).getBoolean("background_enabled", org.example.rsreuwidget.themes.schedule_theme(context).let { it.background_image != null || it.name in listOf("JUNGLE","AQUATIC","WINTER","SPACE","DESERT") })
 internal fun cat_choice(context: Context): Int {
 	val saved = preferences(context).getInt("cat_choice", 0)
 	val choice = if (saved == 15) 14 else saved

@@ -43,6 +43,8 @@ import org.example.rsreuwidget.settings.settings
 import org.example.rsreuwidget.schedule.moscow_time
 import org.example.rsreuwidget.schedule.display_snapshot
 import org.example.rsreuwidget.ui.teacher_rows
+import org.example.rsreuwidget.ui.action_marker
+import org.example.rsreuwidget.ui.navigation_marker
 import org.example.rsreuwidget.schedule.today
 import org.example.rsreuwidget.schedule.widget_slots
 import org.example.rsreuwidget.schedule.widget_progress
@@ -82,7 +84,7 @@ private fun lesson_text(context: Context, lesson: Lesson, now: LocalTime, bell_t
 	val finished = interval != null && now >= interval.second
 	val current = interval != null && now >= interval.first && now < interval.second
 	val body = SpannableStringBuilder()
-	if (current) body.colored("▸ ", theme.primary)
+	if (current) body.colored("${action_marker(context)} ", theme.primary)
 	body.colored(numbered_lesson_time(lesson, bell_times, settings(context).university), if (current) theme.primary else theme.muted)
 	body.append("\n")
 	if (lesson.type.isNotBlank()) {
@@ -225,7 +227,7 @@ private fun render_full(context: Context, manager: AppWidgetManager, id: Int, da
 		Triple(R.id.widget_today, R.id.widget_today_image, 0), Triple(R.id.widget_forward, R.id.widget_forward_image, 1))) {
 		val intent = Intent(context, ScheduleWidget::class.java).setAction(widget_day_action).putExtra("step", step)
 		val action = PendingIntent.getBroadcast(context, 20 + step, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-		val label = when (step) { -1 -> "◂"; 1 -> "▸"; else -> tr(context, "Today", "Сегодня", "Aujourd’hui") }
+		val label = when (step) { -1 -> navigation_marker(context, false); 1 -> navigation_marker(context, true); else -> tr(context, "Today", "Сегодня", "Aujourd’hui") }
 		font.bind(views, control, image, label, 11f, theme.primary, if (step == 0) width - 88 else 24, 1, true, action)
 		val description = when (step) {
 			-1 -> tr(context, "Previous day", "Предыдущий день", "Jour précédent")

@@ -22,3 +22,7 @@
 - No iOS support.
 
 See [Issues](../../issues) for more information.
+
+## Development
+
+See [architecture](docs/ARCHITECTURE.md), [release workflow](docs/RELEASE.md) and [1.2.0 changes](docs/releases/1.2.0.md).

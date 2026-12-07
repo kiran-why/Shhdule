@@ -39,20 +39,21 @@ internal class TerminalScreen(context: Context, private val font: Typeface, priv
 
 	init {
 		orientation = VERTICAL
-		setBackgroundColor(Color.BLACK)
+		setBackgroundColor(Color.TRANSPARENT)
 		isFocusableInTouchMode = true
 		val top = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
-		top.addView(button("◂", 24f) { on_exit() }.apply {
+		top.addView(button(org.example.rsreuwidget.ui.navigation_marker(context, false), 24f) { on_exit() }.apply {
 			contentDescription = tr(context, "Back", "Назад", "Retour")
 		}, LayoutParams(dp(44), dp(44)))
-		top.addView(label("Shhware / Terminal", 15f), LayoutParams(0, -2, 1f))
+		top.addView(label(tr(context, "Terminal", "Терминал", "Terminal"), 16f).apply { gravity = Gravity.CENTER }, LayoutParams(0, -2, 1f))
+		top.addView(View(context), LayoutParams(dp(44), dp(44)))
 		addView(top, LayoutParams(-1, dp(44)))
 		if (cats_enabled(context)) addView(cat, LayoutParams(-1, dp(64)))
 		if (cats_enabled(context) && cat.is_dino()) addView(View(context).apply { setBackgroundColor(0xFF808080.toInt()) }, LayoutParams(-1, dp(1).coerceAtLeast(1)))
 		else add_rule()
 		history.addView(output, android.widget.FrameLayout.LayoutParams(-1, -2))
 		history.isFillViewport = true
-		output.setPadding(dp(12), dp(8), dp(12), dp(8))
+		output.setPadding(0, dp(8), 0, dp(8))
 		display.addView(history, FrameLayout.LayoutParams(-1, -1))
 		addView(display, LayoutParams(-1, 0, 1f))
 		add_rule()
@@ -95,7 +96,7 @@ internal class TerminalScreen(context: Context, private val font: Typeface, priv
 				insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
 			val bottom = if (Build.VERSION.SDK_INT >= 30)
 				maxOf(bars.bottom, insets.getInsets(WindowInsets.Type.ime()).bottom) else bars.bottom
-			view.setPadding(bars.left, bars.top, bars.right, bottom)
+			view.setPadding(bars.left + dp(16), bars.top, bars.right + dp(16), bottom)
 			insets
 		}
 		append("Shhdule / virtual shell\nType 'help' to list commands.\nNo system shell access.\n")
@@ -228,7 +229,7 @@ internal class TerminalScreen(context: Context, private val font: Typeface, priv
 			setOnClickListener { stop_matrix() }
 		}
 		panel.addView(rain, FrameLayout.LayoutParams(-1, -1))
-		panel.addView(button(org.example.rsreuwidget.ui.action_marker + " " + tr(context, "q / stop", "q / выход", "q / arrêt"), 13f) { stop_matrix() }.apply {
+		panel.addView(button(org.example.rsreuwidget.ui.action_marker(context) + " " + tr(context, "q / stop", "q / выход", "q / arrêt"), 13f) { stop_matrix() }.apply {
 			setBackgroundColor(Color.BLACK)
 		}, FrameLayout.LayoutParams(-1, dp(36), Gravity.BOTTOM))
 		history.visibility = View.GONE

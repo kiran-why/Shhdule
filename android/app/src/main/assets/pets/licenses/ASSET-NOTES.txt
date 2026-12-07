@@ -1,0 +1,5 @@
+Local test assets only.
+Familiars: see familiars-LICENSE.txt; do not redistribute standalone assets.
+Demon Girls: no license supplied; confirm source and permission before publication.
+Penguin: source PSD provided by user; confirm provenance (Legends-Games pack is listed as CC0).
+Revolutionary flag summon/idle/hit sheets were supplied by the user for this Shhdule project. Preserve the original alpha and pixel edges; confirm provenance before redistributing these assets outside the project.

@@ -52,7 +52,7 @@ private fun pet_sheets(context: Context): Map<String, PetSheet> {
 		}
 		in 1..6 -> mapOf("idle" to "idle", "walk" to "walk", "lay" to "laying", "rest" to "sleep_two",
 			"lick" to "licking_one", "stretch" to "stretch").mapNotNull { (action, file) ->
-			val bitmap = runCatching { context.assets.open("pets/cat_${choice}_$file.png").use { BitmapFactory.decodeStream(it) } }.getOrNull()
+			val bitmap = runCatching { context.assets.open("pets/cat_${choice}/$file.png").use { BitmapFactory.decodeStream(it) } }.getOrNull()
 			bitmap?.let { action to PetSheet(it, 36, 24) }
 		}.toMap()
 		else -> {
@@ -123,8 +123,10 @@ internal fun bind_widget_pet(context: Context, views: RemoteViews, width: Int, c
 	val b = random.nextFloat() * 0.15f + 0.65f
 	val first = if (random.nextBoolean()) a else b
 	val second = if (first == a) b else a
-	for (index in 0 until 100) {
-		val pose = pose_at(index, first, second)
+	// Keep RemoteViews compact: sample the full pose cycle into the documented 16-frame strip.
+	for (frame_index in 0 until 16) {
+		val timeline_index = frame_index * 99 / 15
+		val pose = pose_at(timeline_index, first, second)
 		val sheet = when (pose.action) {
 			"rise" -> sheets["lay"] ?: idle
 			"lay" -> sheets["lay"] ?: idle

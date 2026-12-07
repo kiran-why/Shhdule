@@ -192,10 +192,13 @@ internal fun read_materials(context: Context): List<Material> {
 
 
 
-internal fun refresh_materials(context: Context): Pair<List<Material>, Boolean> {
+internal data class MaterialRefresh(val entries: List<Material>, val errors: Set<String>, val retained: Boolean)
+
+internal fun refresh_materials(context: Context): MaterialRefresh {
 	val previous = read_materials(context)
 	val materials = mutableListOf<Material>()
-	var failed = false
+	val errors = linkedSetOf<String>()
+	var retained = false
 	for (source in material_sources) {
 		try {
 			val document = Jsoup.connect(source.url).timeout(15000).maxBodySize(3 * 1024 * 1024).get()
@@ -206,9 +209,11 @@ internal fun refresh_materials(context: Context): Pair<List<Material>, Boolean> 
 				check(entries.isNotEmpty()) { "Empty material directory" }
 				materials.addAll(entries)
 			}
-		} catch (_: Exception) {
-			failed = true
+		} catch (error: Exception) {
+			errors.add(org.example.rsreuwidget.settings.load_error_code(error))
+			android.util.Log.w("shh-library", "Material source refresh failed", error)
 			val cached = previous.filter { it.department == source.name }
+			retained = retained || cached.isNotEmpty()
 			materials.addAll(cached)
 			if (cached.isEmpty() && source.catalog_if_empty)
 				materials.add(Material("Каталог методических материалов", source.url, source.name, source.url))
@@ -218,7 +223,7 @@ internal fun refresh_materials(context: Context): Pair<List<Material>, Boolean> 
 	val data = JSONArray()
 	for (item in result) data.put(JSONObject().put("title", item.title).put("url", item.url).put("department", item.department).put("source_url", item.source_url))
 	context.getSharedPreferences("campus", Context.MODE_PRIVATE).edit().putString("library", data.toString()).apply()
-	return result to failed
+	return MaterialRefresh(result, errors, retained)
 }
 
 

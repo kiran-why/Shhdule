@@ -15,7 +15,7 @@ private fun exam_type(cell: Element): String = cell.classNames().firstOrNull { i
 
 
 internal fun parse_marks(document: Document): MarksSnapshot {
-	if (document.selectFirst("form[name=auth_login]") != null) throw JournalLoginException()
+	if (is_journal_login_page(document)) throw JournalLoginException()
 	val root = document.selectFirst(".student-marks") ?: throw JournalFormatException()
 	val titles = root.select(".slides-wrap.semesters > .slide")
 	val slides = root.select(".slides-wrap.marks > .slide")
