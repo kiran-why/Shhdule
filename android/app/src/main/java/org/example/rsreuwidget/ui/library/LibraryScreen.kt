@@ -34,7 +34,6 @@ import org.example.rsreuwidget.library.material_category
 import org.example.rsreuwidget.library.material_subject
 import org.example.rsreuwidget.library.material_kind
 import org.example.rsreuwidget.library.material_authors
-import org.example.rsreuwidget.library.material_is_notes
 import org.example.rsreuwidget.library.material_display_title
 import org.example.rsreuwidget.library.material_source_url
 import org.example.rsreuwidget.library.ordered_materials
@@ -117,16 +116,131 @@ private fun MainActivity.library_kind_label(kind: MaterialKind): String = when (
 
 
 @Suppress("DEPRECATION")
-private fun MainActivity.material_row(title: String, uri: String, actions: List<Pair<String, () -> Unit>>): LinearLayout = row().apply {
+private fun MainActivity.material_row(title: String, uri: String, actions: List<Pair<String, () -> Unit>>, open_action: (() -> Unit)? = null): LinearLayout = row().apply {
 	isBaselineAligned = false
 	cell(this, text(title, 15f))
 	val open = tr(this@material_row, "Open", "Открыть", "Ouvrir")
-	addView(subject_icon(R.drawable.material_open, "$open · $title") { campus_open(Uri.parse(uri)) })
-	val source_label = tr(this@material_row, "Source", "Источник", "Source")
-	val source = actions.firstOrNull { it.first == source_label }
-	if (source != null) addView(page_action_icon(PageAction.SOURCE, source_label, source.second), LinearLayout.LayoutParams(dp(44), dp(44)))
-	val other_actions = actions.filter { it.first != source_label }
-	if (other_actions.isNotEmpty()) addView(overflow_action(other_actions))
+	addView(subject_icon(R.drawable.material_open, "$open · $title") { if (open_action != null) open_action() else campus_open(Uri.parse(uri)) })
+	if (actions.isNotEmpty()) addView(overflow_action(actions))
+}
+
+
+
+private fun MainActivity.refresh_portal_library(login: String? = null, password: String? = null) {
+	if (campus.portal_library_loading || campus.attestation.loading || campus.downloading) return
+	val state = campus
+	state.portal_library_loading = true
+	state.portal_library_attempted = true
+	state.portal_library_error = null
+	if (login != null) {
+		state.portal_materials = emptyList()
+		state.portal_library_signed_in = false
+		state.attestation.snapshot = null
+		state.attestation.marks_snapshot = null
+		state.attestation.signed_in = false
+		state.attestation.attempted.fill(false)
+	}
+	campus.executor.execute {
+		val result = runCatching { state.attestation.repository.library_materials(login, password) }
+		runOnUiThread {
+			if (isDestroyed || isFinishing) return@runOnUiThread
+			state.portal_library_loading = false
+			val entries = result.getOrNull()
+			if (entries != null) {
+				state.portal_library_signed_in = true
+				state.portal_materials = entries
+				if (entries.isEmpty()) state.portal_library_error = tr(this, "Signed in; no supported document links were found.", "Вход выполнен, но доступные ссылки на документы не найдены.", "Connexion réussie ; aucun lien de document pris en charge.")
+			} else {
+				val error = result.exceptionOrNull()
+				if (error is org.example.rsreuwidget.journal.JournalLoginException) {
+					state.attestation.signed_in = false
+					state.attestation.snapshot = null
+					state.attestation.marks_snapshot = null
+					state.attestation.attempted.fill(false)
+					state.portal_library_signed_in = false
+					state.portal_materials = emptyList()
+				}
+				state.portal_library_error = when (error) {
+					is org.example.rsreuwidget.journal.JournalLoginException -> tr(this, "Sign-in failed or expired. Sign in again.", "Не удалось войти или сессия истекла. Войдите повторно.", "Connexion refusée ou expirée. Reconnectez-vous.")
+					is org.example.rsreuwidget.journal.JournalAccessException -> tr(this, "The portal denied access.", "Портал запретил доступ.", "Accès refusé par le portail.")
+					is org.example.rsreuwidget.journal.JournalFormatException -> tr(this, "Unexpected portal format.", "Неизвестный формат портала.", "Format du portail inattendu.")
+					else -> org.example.rsreuwidget.settings.schedule_retry_hint(this)
+				}
+			}
+			if (campus.page in listOf(CampusPage.LIBRARY, CampusPage.ATTESTATION) && !settings_open && terminal_screen == null) render_schedule()
+		}
+	}
+}
+
+
+
+private fun MainActivity.library_account() {
+	val (dialog, panel) = makeup_dialog(tr(this, "Account", "Аккаунт", "Compte"))
+	val saved = campus.attestation.repository.has_remembered_session()
+	val busy = campus.portal_library_loading || campus.attestation.loading
+	val connected = campus.portal_library_signed_in
+	val known = saved || connected || campus.attestation.signed_in
+	when {
+		busy -> panel.addView(text(tr(this, "Connecting to university…", "Подключение к РГРТУ…", "Connexion à l’université…"), 12f, muted))
+		connected -> panel.addView(text(tr(this, "University account connected", "Аккаунт РГРТУ подключён", "Compte RSREU connecté"), 13f))
+		known -> panel.addView(command(tr(this, "Retry university sign-in", "Повторить вход в РГРТУ", "Réessayer la connexion")) {
+			dialog.dismiss()
+			refresh_portal_library()
+			render_schedule()
+		})
+		else -> university_login(panel) { username, password ->
+			dialog.dismiss()
+			refresh_portal_library(username, password)
+			render_schedule()
+		}
+	}
+	campus.portal_library_error?.let { panel.addView(text(it, 12f, muted)) }
+	panel.addView(command(tr(this, "E-library sign-in", "Вход в ЭБС", "Connexion bibliothèque")) {
+		dialog.dismiss()
+		startActivity(Intent(this, org.example.rsreuwidget.campus.JournalActivity::class.java).putExtra("page", "library"))
+	})
+	panel.addView(text(tr(this, "Public and university materials. E-library access may require a separate university sign-in.", "Открытые материалы и материалы портала. Для ЭБС может потребоваться отдельный вход.", "Documents publics et du portail. La bibliothèque peut nécessiter une connexion distincte."), 12f, muted))
+	if (known && !busy && !campus.downloading) panel.addView(command(tr(this, "Sign out", "Выйти", "Déconnexion")) {
+		dialog.dismiss()
+		university_sign_out()
+	})
+	show_makeup_dialog(dialog, panel)
+}
+
+
+
+private class LibraryIndex(activity: MainActivity, val public_entries: List<Material>, val portal_entries: List<Material>, val language: String) {
+	val materials = (portal_entries + public_entries).distinctBy { it.url }
+	val authors = materials.associateWith(::material_authors)
+	val disciplines = materials.associateWith(::material_subject)
+	val kinds = materials.associateWith(::material_kind)
+	val categories = materials.associateWith(::material_category)
+	val by_url = materials.associateBy { it.url }
+	val titles = materials.associateWith(::material_display_title)
+	val search_index = materials.associateWith { material ->
+		listOf(material.title, titles.getValue(material), material.department,
+			activity.library_subject_label(categories.getValue(material)), activity.library_subject_label(disciplines.getValue(material)),
+			activity.library_kind_label(kinds.getValue(material))).joinToString(" ")
+	}
+
+	fun visible(material: Material, filter: Int): Boolean = when (filter) {
+		0 -> kinds.getValue(material) != MaterialKind.LECTURES || org.example.rsreuwidget.library.material_is_notes(material)
+		1 -> kinds.getValue(material) == MaterialKind.LECTURES
+		else -> false
+	}
+}
+
+private val library_indexes = java.util.WeakHashMap<MainActivity, LibraryIndex>()
+
+
+
+private fun MainActivity.library_index(): LibraryIndex {
+	val public_entries = campus.library.entries
+	val portal_entries = campus.portal_materials
+	val language = org.example.rsreuwidget.settings.interface_language(this)
+	val cached = library_indexes[this]
+	if (cached != null && cached.public_entries === public_entries && cached.portal_entries === portal_entries && cached.language == language) return cached
+	return LibraryIndex(this, public_entries, portal_entries, language).also { library_indexes[this] = it }
 }
 
 
@@ -134,23 +248,24 @@ private fun MainActivity.material_row(title: String, uri: String, actions: List<
 internal fun MainActivity.render_library() {
 	val state = campus.library
 	if (!state.attempted) refresh_library_list()
-	content.addView(text(tr(this, "RSREU materials. For protected PDFs, use Open in your signed-in browser, then import the file.", "Материалы РГРТУ. Для защищённых PDF используйте «Открыть» в браузере с авторизацией, затем импортируйте файл.", "Documents de la RSREU. Pour les PDF protégés, ouvrez-les dans votre navigateur connecté, puis importez le fichier."), 12f, muted))
-	section_gap(8)
+	if (!campus.portal_library_attempted && !campus.portal_library_loading && !campus.attestation.loading && (campus.attestation.signed_in || campus.attestation.repository.has_remembered_session())) refresh_portal_library()
+	val has_saved_login = campus.attestation.repository.has_remembered_session()
+	if (campus.portal_library_loading || campus.attestation.loading)
+		content.addView(text(tr(this, "Connecting to university…", "Подключение к РГРТУ…", "Connexion à l’université…"), 12f, muted))
+	campus.portal_library_error?.let { content.addView(text(it, 12f, muted)) }
+	val catalog_index = library_index()
+	val materials = catalog_index.materials
 	val results = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-	val authors = state.entries.associateWith(::material_authors)
-	val disciplines = state.entries.associateWith(::material_subject)
-	val kinds = state.entries.associateWith(::material_kind)
-	val by_url = state.entries.associateBy { it.url }
+	val authors = catalog_index.authors
+	val disciplines = catalog_index.disciplines
+	val kinds = catalog_index.kinds
+	val by_url = catalog_index.by_url
 	var saved_files = read_saved_materials(this)
 	fun matches(material: Material?) =
 		(campus.library_author == null || authors[material].orEmpty().contains(campus.library_author)) &&
 		(campus.library_subject == null || disciplines[material] == campus.library_subject) &&
 		(campus.library_kind == null || kinds[material] == campus.library_kind)
-	val search_index = state.entries.associateWith { material ->
-		listOf(material.title, material_display_title(material), material.department,
-			library_subject_label(material_category(material)), library_subject_label(material_subject(material)),
-			library_kind_label(material_kind(material))).joinToString(" ")
-	}
+	val search_index = catalog_index.search_index
 	var result_limit = 40
 	fun show_results() {
 		results.removeAllViews()
@@ -172,14 +287,14 @@ internal fun MainActivity.render_library() {
 			}
 			return
 		}
-		val all_entries = state.entries.filter { material ->
-			matches(material) && (query.isEmpty() || search_index.getValue(material).contains(query, true))
+		val all_entries = materials.filter { material ->
+			matches(material) && catalog_index.visible(material, state.filter) && (query.isEmpty() || search_index.getValue(material).contains(query, true))
 		}
 		val entries = if (query.isEmpty()) all_entries else all_entries.take(result_limit)
 		if (entries.isEmpty() && !state.loading) results.addView(text(tr(this, "No materials found", "Материалы не найдены", "Aucun document trouvé"), 13f, muted))
-		val lectures_only = campus.library_kind == MaterialKind.LECTURES && campus.library_author == null && campus.library_subject == null
-		val missing_informatics = lectures_only && query.isEmpty() && !state.loading && state.entries.none { disciplines[it] == MaterialSubject.INFORMATICS && kinds[it] == MaterialKind.LECTURES }
-		val subjects = entries.groupBy(::material_category)
+		val lectures_only = state.filter == 1 && (campus.library_kind == null || campus.library_kind == MaterialKind.LECTURES) && campus.library_author == null && campus.library_subject == null
+		val missing_informatics = lectures_only && query.isEmpty() && !state.loading && materials.none { disciplines[it] == MaterialSubject.INFORMATICS && kinds[it] == MaterialKind.LECTURES }
+		val subjects = entries.groupBy { catalog_index.categories.getValue(it) }
 		val subject_order = listOf(MaterialSubject.MATHEMATICS, MaterialSubject.INFORMATICS, MaterialSubject.PHYSICS, MaterialSubject.CHEMISTRY, MaterialSubject.RADIO, MaterialSubject.AUTOMATED_CONTROL, MaterialSubject.HUMANITIES, MaterialSubject.FOREIGN_LANGUAGE, MaterialSubject.OTHER)
 		val visible_subjects = subject_order.filter { it in subjects || it == MaterialSubject.INFORMATICS && missing_informatics }
 		for ((subject_index, subject) in visible_subjects.withIndex()) {
@@ -199,7 +314,7 @@ internal fun MainActivity.render_library() {
 			if (expanded) {
 				if (subject == MaterialSubject.INFORMATICS && missing_informatics)
 					results.addView(text(tr(this, "No verified informatics lecture files yet.", "Конспекты лекций по информатике пока не найдены.", "Aucun fichier de cours d’informatique vérifié pour le moment."), 12f, muted))
-				if (subject == MaterialSubject.RADIO && state.filter == 1 && materials.any { material_subject(it) == MaterialSubject.RADIO_CIRCUITS } && materials.none { material_subject(it) == MaterialSubject.RADIO_CIRCUITS && Regex("раздел\\s*2\\b", RegexOption.IGNORE_CASE).containsMatchIn(it.title) })
+				if (subject == MaterialSubject.RADIO && state.filter == 0 && materials.any { disciplines[it] == MaterialSubject.RADIO_CIRCUITS } && materials.none { disciplines[it] == MaterialSubject.RADIO_CIRCUITS && Regex("раздел\\s*2\\b", RegexOption.IGNORE_CASE).containsMatchIn(it.title) })
 					results.addView(text(tr(this, "The public catalog contains section 1; section 2 is not listed.", "В открытом каталоге есть раздел 1; ссылка на раздел 2 не найдена.", "Le catalogue public contient la section 1 ; la section 2 est introuvable."), 12f, muted))
 				val groups = materials.groupBy { kinds.getValue(it) }
 				for (kind in MaterialKind.values()) {
@@ -220,7 +335,7 @@ internal fun MainActivity.render_library() {
 							continue
 						}
 					} else category.addView(text(library_kind_label(kind), 13f, muted))
-					val ordered = if (subject == MaterialSubject.RADIO) items.groupBy(::material_subject).toSortedMap().values.flatMap(::ordered_materials) else ordered_materials(items)
+					val ordered = if (subject == MaterialSubject.RADIO) items.groupBy { disciplines.getValue(it) }.toSortedMap().values.flatMap(::ordered_materials) else ordered_materials(items)
 					for ((index, material) in ordered.withIndex()) {
 						if (index > 0) campus_rule(category)
 						val actions = mutableListOf<Pair<String, () -> Unit>>()
@@ -229,8 +344,13 @@ internal fun MainActivity.render_library() {
 						val source = material_source_url(material)
 						if (source.isNotBlank() && source != material.url)
 							actions.add(tr(this, "Source", "Источник", "Source") to { campus_open(Uri.parse(source)) })
-						category.addView(material_row(material_display_title(material), material.url, actions))
-						val detail = material_subject(material)
+						val protected_pdf = material_download_url(material.url) != null && runCatching { Uri.parse(material.url).host in listOf("edu.rsreu.ru", "elib.rsreu.ru") }.getOrDefault(false)
+						val open_action: (() -> Unit)? = if (protected_pdf) ({
+							val saved = read_saved_materials(this).firstOrNull { it.source == material.url }
+							if (saved != null) campus_open(Uri.parse(saved.uri)) else save_material(material)
+						}) else null
+						category.addView(material_row(catalog_index.titles.getValue(material), material.url, actions, open_action))
+						val detail = disciplines.getValue(material)
 						category.addView(text(if (detail == subject) material.department else library_subject_label(detail), 12f, muted))
 						if (material.url.startsWith("https://elib.rsreu.ru/"))
 							category.addView(text(tr(this, "E-library — sign-in may be required", "ЭБС — может потребоваться вход", "Bibliothèque — connexion parfois requise"), 12f, muted))
@@ -247,13 +367,32 @@ internal fun MainActivity.render_library() {
 		}
 	}
 
-	campus_search(state.query, debounce = true, on_input = { state.query = it }) { result_limit = 40; show_results() }
+	val refresh = page_action_icon(PageAction.REFRESH, tr(this, "Refresh", "Обновить", "Actualiser")) {
+		refresh_library_list()
+		if (has_saved_login || campus.portal_library_signed_in || campus.attestation.signed_in) refresh_portal_library()
+		render_schedule()
+	}
+	val more = listOf<Pair<String, () -> Unit>>(
+		tr(this, "Source", "Источник", "Source") to { campus_open(Uri.parse("https://elib.rsreu.ru/")) },
+		tr(this, "Add local PDF", "Добавить локальный PDF", "Ajouter un PDF local") to {
+			try {
+				startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+					type = "application/pdf"
+					addCategory(Intent.CATEGORY_OPENABLE)
+				}, material_import_request)
+			} catch (_: android.content.ActivityNotFoundException) {
+				campus_message(tr(this, "No document picker", "Системное окно выбора файла недоступно", "Sélecteur de documents indisponible"))
+			}
+		},
+		tr(this, "Account", "Аккаунт", "Compte") to { library_account() }
+	)
+	campus_search(state.query, debounce = true, on_input = { state.query = it }, actions = page_actions(listOf(refresh), more)) { result_limit = 40; show_results() }
 	val controls = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
 	fun draw_filters() {
 		controls.removeAllViews()
-		val count = listOfNotNull(campus.library_author, campus.library_subject, campus.library_kind).size + if (state.filter == 2) 1 else 0
+		val count = listOfNotNull(campus.library_author, campus.library_subject, campus.library_kind).size
 		val label = tr(this, "Filters", "Фильтры", "Filtres") + (if (count > 0) " ($count)" else "")
-		controls.addView(command("$label ${collapse_marker(this, campus.library_filters_open)}") {
+		controls.addView(menu_command("$label ${collapse_marker(this, campus.library_filters_open)}") {
 			campus.library_filters_open = !campus.library_filters_open
 			draw_filters()
 		})
@@ -274,22 +413,22 @@ internal fun MainActivity.render_library() {
 		}
 		select(tr(this, "Author", "Автор", "Auteur"), authors.values.flatten().distinct().sorted(), campus.library_author, { it }) { campus.library_author = it }
 		select(tr(this, "Discipline", "Дисциплина", "Discipline"), disciplines.values.distinct().sortedBy { library_subject_label(it) }, campus.library_subject, { library_subject_label(it) }) { campus.library_subject = it }
-		select(tr(this, "Type", "Тип", "Type"), kinds.values.distinct().sortedBy { library_kind_label(it) }, campus.library_kind, { library_kind_label(it) }) { campus.library_kind = it }
-		controls.addView(choice_row(listOf(tr(this, "All", "Все", "Tous"), tr(this, "Downloaded", "Загруженные", "Téléchargés")), if (state.filter == 2) 1 else 0) {
-			state.filter = if (it == 1) 2 else 0
-			draw_filters()
-			show_results()
-		})
+		select(tr(this, "Type", "Тип", "Type"), materials.filter { state.filter == 2 || catalog_index.visible(it, state.filter) }.map { kinds.getValue(it) }.distinct().sortedBy { library_kind_label(it) }, campus.library_kind, { library_kind_label(it) }) { campus.library_kind = it }
 		controls.addView(command(tr(this, "Reset filters", "Сбросить фильтры", "Réinitialiser les filtres")) {
 			campus.library_author = null
 			campus.library_subject = null
 			campus.library_kind = null
-			state.filter = 0
 			result_limit = 40
 			draw_filters()
 			show_results()
 		})
 	}
+	content.addView(choice_row(listOf(tr(this, "Guides", "Методички", "Guides"), tr(this, "Lectures", "Лекции", "Cours"), tr(this, "Downloaded", "Скачанные", "Téléchargés")), state.filter.coerceIn(0, 2)) {
+		state.filter = it
+		campus.library_kind = null
+		result_limit = 40
+		render_schedule()
+	})
 	content.addView(controls)
 	draw_filters()
 	section_gap(8)
@@ -297,28 +436,13 @@ internal fun MainActivity.render_library() {
 	if (state.failed) campus_error(state.error, state.retained)
 	content.addView(results)
 	show_results()
-	section_gap(8)
-	rule()
-	val actions = row()
-	cell(actions, page_action_icon(PageAction.REFRESH, tr(this, "Refresh", "Обновить", "Actualiser")) { refresh_library_list(); render_schedule() })
-	cell(actions, page_action_icon(PageAction.SOURCE, tr(this, "E-library", "ЭБС", "Bibliothèque")) { campus_open(Uri.parse("https://elib.rsreu.ru/")) })
-	cell(actions, page_add_action("+ PDF", tr(this, "Add local PDF", "Добавить локальный PDF", "Ajouter un PDF local")) {
-		try {
-			startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-				type = "application/pdf"
-				addCategory(Intent.CATEGORY_OPENABLE)
-			}, material_import_request)
-		} catch (_: android.content.ActivityNotFoundException) {
-			campus_message(tr(this, "No document picker", "Системное окно выбора файла недоступно", "Sélecteur de documents indisponible"))
-		}
-	})
-	content.addView(actions)
+
 }
 
 
 
 @Suppress("DEPRECATION")
-private fun MainActivity.save_material(material: Material) {
+internal fun MainActivity.save_material(material: Material) {
 	if (campus.downloading || campus.pending_download != null) {
 		campus_message(tr(this, "A download is already in progress", "Загрузка уже выполняется", "Téléchargement déjà en cours"))
 		return
@@ -327,7 +451,13 @@ private fun MainActivity.save_material(material: Material) {
 	campus_message(tr(this, "Downloading PDF…", "Загрузка PDF…", "Téléchargement du PDF…"))
 	val context = applicationContext
 	campus.executor.execute {
-		val result = runCatching { download_material(context, material) }
+		val result = runCatching { download_material(context, material, cookie_header = { address ->
+			when (address.host) {
+				"edu.rsreu.ru" -> campus.attestation.repository.library_cookie(address)
+				"elib.rsreu.ru" -> android.webkit.CookieManager.getInstance().getCookie(address.toExternalForm())
+				else -> null
+			}
+		}) }
 		runOnUiThread {
 			campus.downloading = false
 			val file = result.getOrNull()
@@ -336,7 +466,7 @@ private fun MainActivity.save_material(material: Material) {
 				return@runOnUiThread
 			}
 			if (file == null) {
-				campus_message(tr(this, "Cannot download PDF. Open the material to sign in or try again without VPN.", "Не удалось скачать PDF. Откройте материал для входа в ЭБС или попробуйте без VPN.", "PDF indisponible. Ouvrez le document pour vous connecter ou réessayez sans VPN."))
+				campus_message(tr(this, "Cannot download PDF. Sign in if required, or check the university network route in Settings → System.", "Не удалось скачать PDF. Если требуется, войди в ЭБС или проверь маршрут РГРТУ в разделе «Настройки → Система».", "PDF indisponible. Connectez-vous si nécessaire, ou vérifiez le réseau RSREU dans Paramètres → Système."))
 				return@runOnUiThread
 			}
 			val filename = material_display_title(material).replace(Regex("[\\\\/:*?\"<>|\\p{Cntrl}]"), "_").take(100).trim().ifBlank { "shhdule-material" }

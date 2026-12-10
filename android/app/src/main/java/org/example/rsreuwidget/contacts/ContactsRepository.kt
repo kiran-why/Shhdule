@@ -3,7 +3,7 @@ package org.example.rsreuwidget.contacts
 import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
-import org.jsoup.Jsoup
+import org.example.rsreuwidget.network.university_html
 import org.jsoup.nodes.Document
 
 internal const val contacts_url = "https://rsreu.ru/tel"
@@ -47,7 +47,7 @@ internal fun parse_contacts(document: Document): List<Contact> {
 
 
 internal fun refresh_contacts(context: Context): List<Contact> {
-	val document = Jsoup.connect(contacts_url).timeout(15000).maxBodySize(2 * 1024 * 1024).get()
+	val document = university_html(context, contacts_url, 15000, 2 * 1024 * 1024)
 	val contacts = parse_contacts(document)
 	check(contacts.isNotEmpty()) { "Empty contact directory" }
 	val data = JSONArray()

@@ -13,7 +13,7 @@ import org.example.rsreuwidget.settings.version_is_newer
 import org.json.JSONArray
 import org.json.JSONObject
 
-private const val releases_api = "https://api.github.com/repos/kiran-why/shh-schedule/releases"
+private const val releases_api = "https://api.github.com/repos/kiran-why/Shhdule/releases"
 
 private class ReleaseError(val status: Int) : IOException()
 

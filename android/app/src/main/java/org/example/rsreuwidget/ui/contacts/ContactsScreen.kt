@@ -176,19 +176,7 @@ internal fun MainActivity.render_contacts() {
 				if (index > 0) campus_rule(results)
 				val contact_heading = row().apply { isBaselineAligned = false; gravity = android.view.Gravity.CENTER_VERTICAL }
 				contact_heading.addView(text(contact.name, 16f).apply { setPadding(0, 0, dp(6), 0) }, LinearLayout.LayoutParams(0, -2, 1f))
-				if (contact.personal_id != null) {
 
-					contact_heading.addView(subject_icon(org.example.rsreuwidget.R.drawable.makeup_delete, tr(this, "Delete", "Удалить", "Supprimer")) {
-						confirm_makeup_delete(tr(this, "Delete contact?", "Удалить контакт?", "Supprimer le contact ?")) {
-							if (update_personal_contacts(personal.filterNot { it.personal_id == contact.personal_id })) {
-								favorites.remove(contact_key(contact))
-								prefs.edit().putStringSet("contact_favorites", favorites.toSet()).apply()
-								render_schedule()
-							}
-						}
-					})
-
-				}
 				results.addView(contact_heading)
 				if (contact.section.isNotBlank()) results.addView(text(contact.section, 12f, muted))
 				if (contact.room.isNotBlank()) results.addView(text("${tr(this, "Room", "Кабинет", "Salle")}: ${contact.room}", 13f))
@@ -205,6 +193,15 @@ internal fun MainActivity.render_contacts() {
 				val more = mutableListOf<Pair<String, () -> Unit>>()
 				if (contact.personal_id != null) {
 					more.add(tr(this, "Edit", "Изменить", "Modifier") to { edit_personal_contact(personal, contact) { render_schedule() } })
+					more.add(tr(this, "Delete", "Удалить", "Supprimer") to {
+						confirm_makeup_delete(tr(this, "Delete contact?", "Удалить контакт?", "Supprimer le contact ?")) {
+							if (update_personal_contacts(personal.filterNot { it.personal_id == contact.personal_id })) {
+								favorites.remove(contact_key(contact))
+								prefs.edit().putStringSet("contact_favorites", favorites.toSet()).apply()
+								render_schedule()
+							}
+						}
+					})
 
 				} else {
 					contact_heading.addView(favorite_icon(key in favorites, toggle_star))
@@ -218,7 +215,20 @@ internal fun MainActivity.render_contacts() {
 			}
 		}
 	}
-	campus_search(state.query) { state.query = it; show_results() }
+	val refresh = page_action_icon(PageAction.REFRESH, tr(this, "Refresh", "Обновить", "Actualiser")) {
+		refresh_contact_list()
+		render_schedule()
+	}
+	val more = mutableListOf<Pair<String, () -> Unit>>()
+	more.add(tr(this, "Source", "Источник", "Source") to { campus_open(Uri.parse(contacts_url)) })
+	if (personal_result.isSuccess) more.add(tr(this, "Add contact", "Добавить контакт", "Ajouter un contact") to {
+		edit_personal_contact(personal, null) {
+			state.query = ""
+			state.filter = 2
+			render_schedule()
+		}
+	})
+	campus_search(state.query, actions = page_actions(listOf(refresh), more)) { state.query = it; show_results() }
 	content.addView(choice_row(listOf(tr(this, "All", "Все", "Tous"), tr(this, "Favorites", "Избранное", "Favoris"), tr(this, "Personal", "Мои", "Perso")), state.filter) {
 		state.filter = it
 		show_results()
@@ -226,25 +236,7 @@ internal fun MainActivity.render_contacts() {
 	section_gap(8)
 	content.addView(results)
 	show_results()
-	section_gap(8)
-	rule()
-	val actions = row()
-	cell(actions, page_action_icon(PageAction.REFRESH, tr(this, "Refresh", "Обновить", "Actualiser")) {
-		refresh_contact_list()
-		render_schedule()
-	})
-	cell(actions, page_action_icon(PageAction.SOURCE, tr(this, "Source", "Источник", "Source")) { campus_open(Uri.parse(contacts_url)) })
-	if (personal_result.isSuccess) {
-		cell(actions, page_add_action(tr(this, "+ Contact", "+ Контакт", "+ Contact"),
-			tr(this, "Add contact", "Добавить контакт", "Ajouter un contact")) {
-			edit_personal_contact(personal, null) {
-				state.query = ""
-				state.filter = 2
-				render_schedule()
-			}
-		}, if (pixel_icons_enabled()) 1f else 1.15f)
-	}
-	content.addView(actions)
+
 }
 
 

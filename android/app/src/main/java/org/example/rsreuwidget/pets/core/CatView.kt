@@ -111,7 +111,7 @@ class CatView(context: Context) : FrameLayout(context) {
 			cancel_book_throw()
 			tux_taps = 0
 			variant = choice
-			extra_pet = available_extra_pets(context).firstOrNull { it.id == choice }
+			extra_pet = if (choice > 7 && choice != 16) available_extra_pets(context).firstOrNull { it.id == choice } else null
 			extra_sheets = extra_pet?.let { pet -> listOf("idle", "walk", "rest", "jump", "fall", "slide", "attack", "hurt", "displeased", "throw_book", "tea_break", "beret_tip").mapNotNull { action ->
 				pet.load(context, action)?.let { action to it }
 			}.toMap() }.orEmpty()

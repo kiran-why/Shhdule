@@ -45,6 +45,7 @@ import org.example.rsreuwidget.schedule.display_snapshot
 import org.example.rsreuwidget.ui.teacher_rows
 import org.example.rsreuwidget.ui.action_marker
 import org.example.rsreuwidget.ui.navigation_marker
+import org.example.rsreuwidget.ui.pixel_icons_enabled
 import org.example.rsreuwidget.schedule.today
 import org.example.rsreuwidget.schedule.widget_slots
 import org.example.rsreuwidget.schedule.widget_progress
@@ -88,7 +89,7 @@ private fun lesson_text(context: Context, lesson: Lesson, now: LocalTime, bell_t
 	body.colored(numbered_lesson_time(lesson, bell_times, settings(context).university), if (current) theme.primary else theme.muted)
 	body.append("\n")
 	if (lesson.type.isNotBlank()) {
-		body.colored(compact_type(context, lesson.type), if (finished) theme.muted else type_color(context, lesson.type))
+		body.colored(compact_type(context, lesson.type), type_color(context, lesson.type))
 		body.append(" · ")
 	}
 	val start = body.length
@@ -123,7 +124,7 @@ internal fun full_rows(context: Context, data: Snapshot, now: LocalTime): List<W
 internal fun row_view(context: Context, row: WidgetRow, width: Int, font: WidgetText = WidgetText(context)): RemoteViews =
 	RemoteViews(context.packageName, if (schedule_theme(context).system_font) R.layout.schedule_widget_row_rsreu else R.layout.schedule_widget_row).apply {
 		val theme = schedule_theme(context)
-		bind_class_stripe(context, this, R.id.widget_row_accent, R.id.widget_row_content, theme, row.is_lesson, 6)
+		bind_class_stripe(context, this, R.id.widget_row_accent, R.id.widget_row_content, theme, row.is_lesson, row.type, 6)
 		font.bind(this, R.id.widget_row_text, R.id.widget_row_text_image, row.text, 12f, theme.primary, width - 38, 20)
 		bind_card_outline(context, this, R.id.widget_row_outline, intArrayOf(R.id.widget_row_border_top, R.id.widget_row_border_bottom,
 			R.id.widget_row_border_start, R.id.widget_row_border_end), theme)
@@ -159,7 +160,7 @@ private fun render_slot(context: Context, views: RemoteViews, font: WidgetText, 
 		if (show_teachers(context) && lesson.teachers.isNotBlank()) body.colored("\n" + teacher_rows(lesson.teachers).joinToString("\n"), theme.muted)
 	}
 	if (body.isEmpty()) body.colored(empty, theme.muted)
-	val stripe_space = if (widget_class_stripe_enabled(context)) 10 else 0
+	val stripe_space = if (lessons.isNotEmpty() && widget_class_stripe_enabled(context)) 10 else 0
 	font.bind(views, label_id, label_image, header, 10f, theme.muted, width - 26 - stripe_space, 1)
 	font.bind(views, title_id, title_image, body, 11f, theme.primary, width - 26 - stripe_space, 4)
 }
@@ -234,6 +235,15 @@ private fun render_full(context: Context, manager: AppWidgetManager, id: Int, da
 			1 -> tr(context, "Next day", "Следующий день", "Jour suivant")
 			else -> label
 		}
+		if (step == 0 && pixel_icons_enabled(context)) {
+			val bitmap = widget_pixel_icon(context, R.drawable.pixel_schedule_today)
+			if (bitmap != null) {
+				views.setImageViewBitmap(image, bitmap)
+				views.setViewVisibility(control, View.GONE)
+				views.setViewVisibility(image, View.VISIBLE)
+			}
+		}
+		views.setInt(image, "setColorFilter", theme.primary)
 		views.setContentDescription(control, description)
 		views.setContentDescription(image, description)
 	}
@@ -272,13 +282,13 @@ private fun jungle_widget_background(context: Context, id: Int, color: Int): Bit
 
 
 
-private fun bind_class_stripe(context: Context, views: RemoteViews, stripe: Int, content: Int, theme: ScheduleTheme, is_lesson: Boolean, padding: Int) {
+private fun bind_class_stripe(context: Context, views: RemoteViews, stripe: Int, content: Int, theme: ScheduleTheme, is_lesson: Boolean, type: String, padding: Int) {
 	val visible = is_lesson && widget_class_stripe_enabled(context)
 	val density = context.resources.displayMetrics.density
 	val inset = (padding * density + 0.5f).toInt()
 	val extra = if (visible) (10 * density + 0.5f).toInt() else 0
 	views.setViewVisibility(stripe, if (visible) View.VISIBLE else View.GONE)
-	views.setInt(stripe, "setBackgroundColor", theme.border)
+	views.setInt(stripe, "setBackgroundColor", if (type.isBlank()) theme.border else theme.lesson_color(type))
 	views.setViewPadding(content, inset + extra, inset, inset, inset)
 }
 
@@ -291,12 +301,30 @@ private fun bind_card_outline(context: Context, views: RemoteViews, outline: Int
 
 
 
+private fun widget_pixel_icon(context: Context, resource: Int): Bitmap? {
+	val icon = BitmapFactory.decodeResource(context.resources, resource) ?: return null
+	val metrics = context.resources.displayMetrics
+	val size = (16 * metrics.density).toInt().coerceAtLeast(1)
+	val bitmap = Bitmap.createScaledBitmap(icon, size, size, false)
+	bitmap.density = metrics.densityDpi
+	return bitmap
+}
+
+
+
 private fun bind_actions(context: Context, views: RemoteViews, provider: Class<*>, id: Int) {
 	val theme = schedule_theme(context)
-	views.setInt(R.id.widget_root, "setBackgroundColor", theme.background)
-	if (theme != ScheduleTheme.SHHWARE && theme != ScheduleTheme.SOFTPAW && theme != ScheduleTheme.RSREU) {
-		views.setInt(R.id.widget_refresh_image, "setColorFilter", theme.primary)
-		views.setInt(R.id.widget_tasks_image, "setColorFilter", theme.primary)
+	val opacity = org.example.rsreuwidget.settings.preferences(context).getInt("widget_opacity", 100).coerceIn(0, 100)
+	val background_alpha = android.graphics.Color.alpha(theme.background) * opacity / 100
+	views.setInt(R.id.widget_root, "setBackgroundColor", (theme.background and 0x00ffffff) or (background_alpha shl 24))
+	views.setInt(R.id.widget_scene, "setImageAlpha", 255 * opacity / 100)
+	val pixel = pixel_icons_enabled(context)
+	for ((target, pixel_res, classic_res) in listOf(
+		Triple(R.id.widget_refresh_image, R.drawable.pixel_schedule_refresh, R.drawable.navigation_refresh),
+		Triple(R.id.widget_tasks_image, R.drawable.student_menu_tasks, R.drawable.navigation_tasks))) {
+		val bitmap = if (pixel) widget_pixel_icon(context, pixel_res) else null
+		if (bitmap != null) views.setImageViewBitmap(target, bitmap) else views.setImageViewResource(target, classic_res)
+		views.setInt(target, "setColorFilter", theme.primary)
 	}
 	val scene = if (background_enabled(context)) theme.scene_resource() else 0
 	val animated = scene != 0 && widget_animation_enabled(context) && bind_widget_animation(context, views, theme)
@@ -365,8 +393,8 @@ private fun render_next(context: Context, manager: AppWidgetManager, id: Int, da
 	val next_minutes = next_start?.let { ((java.time.Duration.between(now, it).seconds + 59) / 60).coerceAtLeast(0) }
 	val next_label = if (next_minutes != null) tr(context, "Next +${next_minutes}m", "Далее +${next_minutes}м", "Suivant +${next_minutes} min") else tr(context, "Next", "Далее", "Suivant")
 	bind_progress(views, R.id.widget_current_progress, slots.current, now)
-	bind_class_stripe(context, views, R.id.widget_current_accent, R.id.widget_current_content, theme, true, 5)
-	bind_class_stripe(context, views, R.id.widget_next_accent, R.id.widget_next_content, theme, true, 5)
+	bind_class_stripe(context, views, R.id.widget_current_accent, R.id.widget_current_content, theme, slots.current.isNotEmpty(), widget_slot_type(slots.current.map { it.type }), 5)
+	bind_class_stripe(context, views, R.id.widget_next_accent, R.id.widget_next_content, theme, slots.next.isNotEmpty(), widget_slot_type(slots.next.map { it.type }), 5)
 
 	render_slot(context, views, font, width, R.id.widget_current_label, R.id.widget_current_label_image, R.id.widget_current, R.id.widget_current_image, current_label, slots.current,
 		if (lessons == null) missing else tr(context, "No class", "Нет пары", "Pas de cours"), data.bell_times)

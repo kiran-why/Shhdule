@@ -103,14 +103,14 @@ internal fun MainActivity.render_makeups() {
 			update_makeups(subjects.map { if (it.id == subject.id) it.copy(collapsed = !it.collapsed) else it })
 		}.apply { setTypeface(display_font, Typeface.NORMAL) }
 		heading.addView(title, LinearLayout.LayoutParams(0, -2, 1f))
-		heading.addView(subject_icon(org.example.rsreuwidget.R.drawable.makeup_edit,
-			tr(this, "Rename subject", "Переименовать предмет", "Renommer la matière")) { rename_makeup_subject(subjects, subject) })
-		heading.addView(subject_icon(org.example.rsreuwidget.R.drawable.makeup_delete,
-			tr(this, "Delete subject", "Удалить предмет", "Supprimer la matière")) {
-			confirm_makeup_delete(tr(this, "Delete ${display_subject(this, subject.title)} and all its sessions?", "Удалить ${display_subject(this, subject.title)} и все отработки по нему?", "Supprimer ${display_subject(this, subject.title)} et tous ses rattrapages ?")) {
-				update_makeups(subjects.filterNot { it.id == subject.id })
+		heading.addView(overflow_action(listOf(
+			tr(this, "Rename subject", "Переименовать предмет", "Renommer la matière") to { rename_makeup_subject(subjects, subject) },
+			tr(this, "Delete subject", "Удалить предмет", "Supprimer la matière") to {
+				confirm_makeup_delete(tr(this, "Delete ${display_subject(this, subject.title)} and all its sessions?", "Удалить ${display_subject(this, subject.title)} и все отработки по нему?", "Supprimer ${display_subject(this, subject.title)} et tous ses rattrapages ?")) {
+					update_makeups(subjects.filterNot { it.id == subject.id })
+				}
 			}
-		})
+		)))
 		content.addView(heading, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
 		if (subject.collapsed) continue
 		for ((slot_index, slot) in subject.slots.withIndex()) {
@@ -124,12 +124,14 @@ internal fun MainActivity.render_makeups() {
 					edit_makeup_slot(subjects, subject, null)
 				}.apply { gravity = android.view.Gravity.START or android.view.Gravity.CENTER_VERTICAL })
 			} else cell(actions, text(slot_label(slot), 14f))
-			actions.addView(subject_icon(org.example.rsreuwidget.R.drawable.makeup_edit, tr(this, "Edit", "Изменить", "Modifier")) { edit_makeup_slot(subjects, subject, slot) })
-			actions.addView(subject_icon(org.example.rsreuwidget.R.drawable.makeup_delete, tr(this, "Delete", "Удалить", "Supprimer")) {
-				confirm_makeup_delete(tr(this, "Delete this session?", "Удалить эту отработку?", "Supprimer ce rattrapage ?")) {
-					update_makeups(subjects.map { if (it.id == subject.id) it.copy(slots = it.slots.filterNot { entry -> entry.id == slot.id }) else it })
+			actions.addView(overflow_action(listOf(
+				tr(this, "Edit", "Изменить", "Modifier") to { edit_makeup_slot(subjects, subject, slot) },
+				tr(this, "Delete", "Удалить", "Supprimer") to {
+					confirm_makeup_delete(tr(this, "Delete this session?", "Удалить эту отработку?", "Supprimer ce rattrapage ?")) {
+						update_makeups(subjects.map { if (it.id == subject.id) it.copy(slots = it.slots.filterNot { entry -> entry.id == slot.id }) else it })
+					}
 				}
-			})
+			)))
 			content.addView(actions)
 			if (!last_slot) {
 				if (slot.teacher.isNotBlank()) content.addView(text(slot.teacher, 13f, muted))
@@ -148,7 +150,8 @@ internal fun MainActivity.render_makeups() {
 
 
 internal fun MainActivity.subject_icon(resource: Int, label: String, action: () -> Unit): ImageView = ImageView(this).apply {
-	setImageResource(resource)
+	setImageResource(action_icon_resource(resource))
+	(drawable as? android.graphics.drawable.BitmapDrawable)?.isFilterBitmap = false
 	setColorFilter(muted)
 	contentDescription = label
 	val compact = fonts.saved() == 2
@@ -166,27 +169,6 @@ internal fun MainActivity.subject_icon(resource: Int, label: String, action: () 
 
 internal fun MainActivity.close_icon(action: () -> Unit) =
 	subject_icon(R.drawable.makeup_delete, tr(this, "Close", "Закрыть", "Fermer"), action)
-
-
-
-internal fun MainActivity.overflow_action(actions: List<Pair<String, () -> Unit>>, favorite: Pair<Boolean, () -> Unit>? = null): ImageView =
-	subject_icon(R.drawable.action_overflow, tr(this, "More actions", "Другие действия", "Autres actions")) {
-		val (dialog, panel) = makeup_dialog(tr(this, "More actions", "Другие действия", "Autres actions"))
-		for ((label, action) in actions) panel.addView(command(label) { dialog.dismiss(); action() }.apply {
-			gravity = android.view.Gravity.START or android.view.Gravity.CENTER_VERTICAL
-		})
-		favorite?.let { (selected, toggle) ->
-			val item = command(tr(this, "Favorites", "Избранное", "Favoris")) { dialog.dismiss(); toggle() }
-			val star = getDrawable(if (selected) R.drawable.favorite_small_filled else R.drawable.favorite_small)?.mutate()
-			star?.setTint(palette.primary)
-			star?.setBounds(0, 0, dp(20), dp(20))
-			item.setCompoundDrawablesRelative(null, null, star, null)
-			item.gravity = android.view.Gravity.START or android.view.Gravity.CENTER_VERTICAL
-			item.isSelected = selected
-			panel.addView(item)
-		}
-		show_makeup_dialog(dialog, panel)
-	}
 
 
 

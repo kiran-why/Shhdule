@@ -9,8 +9,8 @@ android {
         applicationId = "org.example.rsreuwidget"
         minSdk = 26
         targetSdk = 35
-        versionCode = 153
-        versionName = "1.2.0"
+        versionCode = 164
+        versionName = "1.2.1"
     }
     // Keep Android resource IDs unchanged while grouping assets by feature.
     sourceSets.getByName("main").res.setSrcDirs(listOf(
@@ -36,10 +36,7 @@ android {
     kotlinOptions { jvmTarget = "17" }
 }
 dependencies {
-    implementation("cz.adaptech.tesseract4android:tesseract4android:4.9.0")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.0.1")
     implementation("org.jsoup:jsoup:1.24.1")
     implementation("androidx.work:work-runtime:2.10.1")
-    implementation("io.github.erweixin:ratex-android:0.1.15")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
 }

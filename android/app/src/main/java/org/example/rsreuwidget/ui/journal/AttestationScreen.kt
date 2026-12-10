@@ -12,6 +12,7 @@ import android.widget.Toast
 import java.text.DateFormat
 import java.util.Date
 import org.example.rsreuwidget.MainActivity
+import org.example.rsreuwidget.R
 import org.example.rsreuwidget.campus.CampusPage
 import org.example.rsreuwidget.journal.AttestationSnapshot
 import org.example.rsreuwidget.journal.JournalFormatException
@@ -28,7 +29,7 @@ private fun MainActivity.attestation_visible(): Boolean = !isFinishing && !isDes
 
 private fun MainActivity.load_attestation(login: String? = null, password: String? = null, remember: Boolean = true) {
 	val state = campus.attestation
-	if (state.loading) return
+	if (state.loading || campus.portal_library_loading) return
 	val signing_in = login != null && password != null
 	val tab = campus.journal_tab.coerceIn(0, 1)
 	campus.journal_tab = tab
@@ -36,6 +37,10 @@ private fun MainActivity.load_attestation(login: String? = null, password: Strin
 	state.loading = true
 	state.error = null
 	if (signing_in) {
+		campus.portal_materials = emptyList()
+		campus.portal_library_attempted = false
+		campus.portal_library_signed_in = false
+		campus.portal_library_error = null
 		state.snapshot = null
 		state.marks_snapshot = null
 		state.attempted[1 - tab] = false
@@ -71,6 +76,9 @@ private fun MainActivity.load_attestation(login: String? = null, password: Strin
 			} else {
 				val failure = result.exceptionOrNull()
 				if (failure is JournalLoginException) {
+					campus.portal_materials = emptyList()
+					campus.portal_library_signed_in = false
+					campus.portal_library_attempted = false
 					state.signed_in = false
 					state.snapshot = null
 					state.marks_snapshot = null
@@ -82,7 +90,7 @@ private fun MainActivity.load_attestation(login: String? = null, password: Strin
 					else -> org.example.rsreuwidget.settings.schedule_retry_hint(this)
 				}
 			}
-			if (attestation_visible()) {
+			if (attestation_visible() || campus.page == CampusPage.LIBRARY && !settings_open && terminal_screen == null) {
 				try {
 					render_schedule()
 				} catch (_: Exception) {
@@ -101,29 +109,29 @@ private fun MainActivity.load_attestation(login: String? = null, password: Strin
 }
 
 
-private fun MainActivity.attestation_login() {
-	content.addView(text(tr(this, "Sign in to RSREU", "Авторизация РГРТУ", "Connexion au portail"), 17f).apply { gravity = Gravity.CENTER })
-	section_gap(8)
+internal fun MainActivity.university_login(parent: LinearLayout = content, on_login: (String, String) -> Unit) {
+	parent.addView(text(tr(this, "Sign in to RSREU", "Авторизация РГРТУ", "Connexion au portail"), 17f).apply { gravity = Gravity.CENTER })
+	parent.addView(View(this), LinearLayout.LayoutParams(-1, dp(8)))
 	val login = settings_input("").apply {
 		imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_NEXT
-		hint = tr(this@attestation_login, "Login", "Логин", "Identifiant")
+		hint = tr(this@university_login, "Login", "Логин", "Identifiant")
 		setHintTextColor(muted)
 		inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
 		isSaveEnabled = false
 		importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
 	}
 	val password = settings_input("").apply {
-		hint = tr(this@attestation_login, "Password", "Пароль", "Mot de passe")
+		hint = tr(this@university_login, "Password", "Пароль", "Mot de passe")
 		setHintTextColor(muted)
 		inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
 		typeface = display_font
 		isSaveEnabled = false
 		importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
 	}
-	content.addView(login, LinearLayout.LayoutParams(-1, dp(44)))
-	section_gap(8)
-	content.addView(password, LinearLayout.LayoutParams(-1, dp(44)))
-	content.addView(command(tr(this, "Sign in", "Войти", "Connexion")) {
+	parent.addView(login, LinearLayout.LayoutParams(-1, dp(44)))
+	parent.addView(View(this), LinearLayout.LayoutParams(-1, dp(8)))
+	parent.addView(password, LinearLayout.LayoutParams(-1, dp(44)))
+	parent.addView(command(tr(this, "Sign in", "Войти", "Connexion")) {
 		val username = login.text.toString().trim()
 		val secret = password.text.toString()
 		if (username.isBlank() || secret.isEmpty()) {
@@ -132,9 +140,9 @@ private fun MainActivity.attestation_login() {
 		}
 		password.text.clear()
 		getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(password.windowToken, 0)
-		load_attestation(username, secret, true)
+		on_login(username, secret)
 	})
-	content.addView(text(tr(this,
+	parent.addView(text(tr(this,
 		"After sign-in, your credentials are encrypted with Android Keystore on this device. Shhdule will renew the portal session automatically. Sign out to remove them.",
 		"После входа логин и пароль сохраняются в зашифрованном виде через Android Keystore на этом устройстве. Shhdule будет автоматически обновлять сессию портала. Нажми «Выйти», чтобы удалить сохранённые данные.",
 		"Après connexion, vos identifiants sont chiffrés avec Android Keystore sur cet appareil. Shhdule renouvelle automatiquement la session. Déconnectez-vous pour les supprimer."), 12f, muted))
@@ -230,43 +238,62 @@ private fun MainActivity.render_attestation_content() {
 	val state = campus.attestation
 	val tab = campus.journal_tab.coerceIn(0, 1)
 	campus.journal_tab = tab
+	if (campus.portal_library_loading) {
+		content.addView(text(tr(this, "Connecting to university…", "Подключение к РГРТУ…", "Connexion à l’université…"), 13f, muted))
+		return
+	}
 	if (!state.attempted[tab] && !state.loading && (state.signed_in || state.repository.has_remembered_session())) {
 		load_attestation()
 		return
 	}
 	state.error?.let { content.addView(text(it, 13f, muted)) }
-	if (tab == 0) state.snapshot?.let { attestation_table(it) }
-	else state.marks_snapshot?.let { marks_table(it) }
 	if (state.loading) {
 		content.addView(text(tr(this, "Loading journal…", "Загрузка журнала…", "Chargement du journal…"), 13f, muted))
+		if (tab == 0) state.snapshot?.let { attestation_table(it) }
+		else state.marks_snapshot?.let { marks_table(it) }
 		return
 	}
 	val has_saved_login = state.repository.has_remembered_session()
-	if (!state.signed_in && !has_saved_login) attestation_login()
+	if (!state.signed_in && !has_saved_login) university_login { username, password -> load_attestation(username, password, true) }
 	else if (!state.signed_in) content.addView(text(tr(this,
 		"Saved sign-in is available. Shhdule will retry automatically when the portal is reachable.",
 		"Данные для входа сохранены. Shhdule повторит авторизацию автоматически, когда портал станет доступен.",
 		"Les identifiants sont enregistrés. Shhdule réessaiera automatiquement lorsque le portail sera accessible."), 12f, muted))
 	section_gap(8)
-	val actions = row()
-	if (state.signed_in || has_saved_login) cell(actions, page_action_icon(PageAction.REFRESH, tr(this, "Refresh", "Обновить", "Actualiser")) { load_attestation() })
-	cell(actions, page_action_icon(PageAction.SOURCE, tr(this, "Source", "Источник", "Source")) {
-		try {
-			startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(if (tab == 0) attestation_url else org.example.rsreuwidget.journal.marks_url)))
-		} catch (_: android.content.ActivityNotFoundException) {
-			Toast.makeText(this, tr(this, "No browser available", "Браузер недоступен", "Aucun navigateur disponible"), Toast.LENGTH_SHORT).show()
-		}
+	if (tab == 0) state.snapshot?.let { attestation_table(it) }
+	else state.marks_snapshot?.let { marks_table(it) }
+}
+
+
+internal fun MainActivity.university_sign_out() {
+	val state = campus.attestation
+	if (state.loading || campus.portal_library_loading || campus.downloading) return
+	state.repository.clear()
+	campus.portal_materials = emptyList()
+	campus.portal_library_attempted = false
+	campus.portal_library_signed_in = false
+	campus.portal_library_error = null
+	state.snapshot = null
+	state.marks_snapshot = null
+	state.marks_selected = 0
+	state.attempted.fill(true)
+	state.signed_in = false
+	state.error = null
+	state.selected = 0
+	render_schedule()
+}
+
+
+internal fun MainActivity.journal_actions(): LinearLayout {
+	val state = campus.attestation
+	val signed_in = state.signed_in || state.repository.has_remembered_session()
+	val primary = if (signed_in && !state.loading && !campus.portal_library_loading)
+		listOf(page_action_icon(PageAction.REFRESH, tr(this, "Refresh", "Обновить", "Actualiser")) { load_attestation() }) else emptyList()
+	val more = mutableListOf<Pair<String, () -> Unit>>()
+	more.add(tr(this, "Source", "Источник", "Source") to {
+		campus_open(Uri.parse(if (campus.journal_tab == 0) attestation_url else org.example.rsreuwidget.journal.marks_url))
 	})
-	if (state.signed_in || has_saved_login) cell(actions, command(tr(this, "Sign out", "Выйти", "Déconnexion")) {
-		state.repository.clear()
-		state.snapshot = null
-		state.marks_snapshot = null
-		state.marks_selected = 0
-		state.attempted.fill(true)
-		state.signed_in = false
-		state.error = null
-		state.selected = 0
-		render_schedule()
-	})
-	content.addView(actions)
+	if (signed_in && !state.loading && !campus.portal_library_loading && !campus.downloading)
+		more.add(tr(this, "Sign out", "Выйти", "Déconnexion") to { university_sign_out() })
+	return page_actions(primary, more)
 }

@@ -18,7 +18,6 @@ import org.example.rsreuwidget.settings.data_load_message
 import org.example.rsreuwidget.settings.load_error_code
 
 internal fun MainActivity.switch_browse(mode: BrowseMode?) {
-	ai_open = false
 	campus.page = null
 	if (mode != BrowseMode.ROOM) free_rooms_requested = false
 	makeups_open = false
@@ -42,7 +41,6 @@ internal fun MainActivity.switch_browse(mode: BrowseMode?) {
 
 
 internal fun MainActivity.mode_label(): String = when {
-	ai_open -> tr(this, "Assistant", "Ассистент", "Assistant")
 	campus.page != null -> campus_label(campus.page!!)
 	tasks_open -> tr(this, "Tasks", "Задачи", "Tâches")
 	makeups_open -> tr(this, "Make-up classes", "Отработки", "Rattrapages")
@@ -100,7 +98,6 @@ internal fun MainActivity.render_browse_controls() {
 			}
 		})
 	}
-	if (mode == BrowseMode.ROOM) content.addView(browse_field(tr(this, "Find free rooms", "Найти свободные аудитории", "Trouver des salles libres")) { find_free_rooms(catalog, state.filters) })
 	val label = when (mode) {
 		BrowseMode.GROUP -> tr(this, "Choose group", "Выбрать группу", "Choisir un groupe")
 		BrowseMode.TEACHER -> tr(this, "Find teacher", "Найти преподавателя", "Trouver un enseignant")
@@ -113,6 +110,7 @@ internal fun MainActivity.render_browse_controls() {
 			load_browse_week(false)
 		}
 	})
+	if (mode == BrowseMode.ROOM) content.addView(browse_field(tr(this, "Find free rooms", "Найти свободные аудитории", "Trouver des salles libres")) { find_free_rooms(catalog, state.filters) })
 	rule()
 }
 
@@ -140,7 +138,7 @@ internal fun MainActivity.load_catalog(mode: BrowseMode, force: Boolean) {
 	val filters = state.filters.toMap()
 	if (browse_visible(mode)) render_schedule()
 	browse_executor.execute {
-		val result = runCatching { load_browse_catalog(mode, filters) }
+		val result = runCatching { load_browse_catalog(applicationContext, mode, filters) }
 		runOnUiThread {
 			if (isDestroyed) return@runOnUiThread
 			state.loading = false

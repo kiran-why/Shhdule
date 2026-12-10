@@ -34,20 +34,24 @@ internal fun menu_style(context: Context): MenuStyle {
 
 
 
-internal fun MainActivity.menu_shape(style: MenuStyle, preview: Boolean = false, fragment: Int = 0): Drawable =
+internal fun MainActivity.menu_shape(style: MenuStyle, preview: Boolean = false, fragment: Int = 0, fill_alpha: Int = 255): Drawable =
 	MenuSurface(style, if (preview) palette.primary else palette.background, border, dp(1).coerceAtLeast(1).toFloat(),
-		dp(if (preview) 1 else 2).coerceAtLeast(1) / 2f, dp(if (preview) 5 else 14).toFloat(), fragment, preview)
+		dp(if (preview) 1 else 2).coerceAtLeast(1) / 2f, dp(if (preview) 5 else 14).toFloat(), fragment, preview,
+		if (preview) 255 else fill_alpha.coerceIn(0, 255))
 
 
 
 private class MenuSurface(
 	private val style: MenuStyle, fill: Int, border: Int, stroke: Float,
-	private val pixel: Float, private val radius: Float, private val fragment: Int, private val preview: Boolean
+	private val pixel: Float, private val radius: Float, private val fragment: Int, private val preview: Boolean, fill_alpha: Int
 ) : Drawable() {
 	private val shape = Path()
 	private val specks = Path()
 	private val ink = Paint().apply { color = border }
-	private val body = Paint().apply { color = fill; isAntiAlias = this@MenuSurface.style == MenuStyle.ROUNDED }
+	private val body = Paint().apply {
+		color = android.graphics.Color.argb(fill_alpha, android.graphics.Color.red(fill), android.graphics.Color.green(fill), android.graphics.Color.blue(fill))
+		isAntiAlias = this@MenuSurface.style == MenuStyle.ROUNDED
+	}
 	private val outline = Paint(body).apply {
 		color = border
 		this.style = Paint.Style.STROKE

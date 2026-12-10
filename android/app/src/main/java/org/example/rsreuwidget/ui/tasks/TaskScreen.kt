@@ -48,7 +48,13 @@ private fun MainActivity.edit_task(tasks: List<PersonalTask>, task: PersonalTask
 	val subjects = (cached_makeup_lessons(this, include_browse = false).map { it.title } + next_class_deadlines(this).map { it.title })
 		.filter { it.isNotBlank() }.distinctBy { task_subject_key(it) }.sorted()
 	val subject_labels = subjects.associateWith { display_subject(this, it) }
-	val title = add_makeup_input(panel, tr(this, "Title", "Название", "Titre"), task?.title.orEmpty(), emptyList())
+	val title = add_makeup_input(panel, tr(this, "Title", "Название", "Titre"), task?.title.orEmpty(), emptyList()).apply {
+		setSingleLine(false)
+		inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
+		imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_NONE
+		setHorizontallyScrolling(false)
+		maxLines = 8
+	}
 	val suggestions = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
 	panel.addView(suggestions)
 	var chosen_subject: String? = subjects.firstOrNull { task_subject_key(display_subject(this, it)) == task_subject_key(task?.due_lesson.orEmpty().substringBefore(" / ")) }
@@ -66,7 +72,7 @@ private fun MainActivity.edit_task(tasks: List<PersonalTask>, task: PersonalTask
 				chosen_subject = null
 				show_suggestions()
 			}.apply {
-				val cross = getDrawable(org.example.rsreuwidget.R.drawable.makeup_delete)?.mutate()
+				val cross = getDrawable(action_icon_resource(org.example.rsreuwidget.R.drawable.makeup_delete))?.mutate()
 				cross?.setTint(palette.primary)
 				cross?.setBounds(0, 0, dp(22), dp(22))
 				setCompoundDrawablesRelative(null, null, cross, null)
@@ -97,7 +103,13 @@ private fun MainActivity.edit_task(tasks: List<PersonalTask>, task: PersonalTask
 		override fun afterTextChanged(s: Editable?) = Unit
 	})
 	show_suggestions()
-	val details = add_makeup_input(panel, tr(this, "Details", "Описание", "Description"), task?.details.orEmpty(), emptyList())
+	val details = add_makeup_input(panel, tr(this, "Details", "Описание", "Description"), task?.details.orEmpty(), emptyList()).apply {
+		setSingleLine(false)
+		inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
+		imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_NONE
+		setHorizontallyScrolling(false)
+		maxLines = 8
+	}
 	var date = task?.date ?: today().plusDays(1)
 	var due_time = task?.due_time.orEmpty()
 	var due_lesson = task?.due_lesson.orEmpty()
@@ -190,7 +202,9 @@ internal fun MainActivity.render_tasks() {
 	if (tasks.isEmpty()) content.addView(text(tr(this, "Nothing planned yet.", "Пока ничего не запланировано.", "Rien de prévu pour le moment."), 14f, muted))
 	for (task in tasks.sortedWith(compareBy<PersonalTask> { it.done }.thenBy { it.date }.thenBy { it.due_time.ifBlank { "23:59" } })) {
 		val actions = row()
-		cell(actions, text(task.title, 16f, if (task.done) muted else palette.primary))
+		cell(actions, text(task.title, 16f, if (task.done) muted else palette.primary).apply {
+			if (task.done) paintFlags = paintFlags or android.graphics.Paint.STRIKE_THRU_TEXT_FLAG
+		})
 
 		actions.addView(subject_icon(org.example.rsreuwidget.R.drawable.task_check,
 			if (task.done) tr(this, "Reopen", "Вернуть", "Rouvrir") else tr(this, "Done", "Готово", "Terminé")) {
@@ -211,7 +225,9 @@ internal fun MainActivity.render_tasks() {
 			else -> tr(this, "Due", "Срок", "Échéance")
 		}
 		content.addView(text(listOf("$status · ${task.date}", task.due_time, task.due_lesson).filter { it.isNotBlank() }.joinToString(" · "), 12f, muted))
-		if (task.details.isNotBlank()) content.addView(text(task.details, 13f))
+		if (task.details.isNotBlank()) content.addView(text(task.details, 13f, if (task.done) muted else palette.primary).apply {
+			if (task.done) paintFlags = paintFlags or android.graphics.Paint.STRIKE_THRU_TEXT_FLAG
+		})
 		rule()
 	}
 }

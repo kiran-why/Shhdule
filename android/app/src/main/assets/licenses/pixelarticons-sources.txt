@@ -1,0 +1,9 @@
+Pixelarticons by Gerrit Halfmann, MIT.
+https://github.com/halfmage/pixelarticons
+
+exit = logout
+star = star
+pencil = custom solid pixel silhouette
+cross = close
+plus = plus
+more-vertical = custom solid square dots on the same 24 px grid

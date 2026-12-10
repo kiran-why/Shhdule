@@ -6,10 +6,11 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import java.io.File
 import java.net.URL
-import javax.net.ssl.HttpsURLConnection
 import org.json.JSONArray
 import org.json.JSONObject
-import org.jsoup.Jsoup
+import org.example.rsreuwidget.network.is_university_url
+import org.example.rsreuwidget.network.university_connection
+import org.example.rsreuwidget.network.university_html
 import org.jsoup.nodes.Document
 
 internal data class Material(val title: String, val url: String, val department: String, val source_url: String = "")
@@ -201,7 +202,7 @@ internal fun refresh_materials(context: Context): MaterialRefresh {
 	var retained = false
 	for (source in material_sources) {
 		try {
-			val document = Jsoup.connect(source.url).timeout(15000).maxBodySize(3 * 1024 * 1024).get()
+			val document = university_html(context, source.url, 15000, 3 * 1024 * 1024)
 			val entries = parse_materials(document, source)
 			if (entries.isEmpty() && source.catalog_if_empty) {
 				materials.add(Material("Каталог методических материалов", source.url, source.name, source.url))
@@ -228,28 +229,25 @@ internal fun refresh_materials(context: Context): MaterialRefresh {
 
 
 
-private fun allowed_download(url: URL): Boolean = url.protocol == "https" && url.userInfo == null &&
-	(url.host.equals("rsreu.ru", true) || url.host.endsWith(".rsreu.ru", true))
-
-
-
-internal fun download_material(context: Context, material: Material): File {
+internal fun download_material(context: Context, material: Material, size_limit: Long = maximum_pdf_size, timeout_ms: Int = 0, stopped: () -> Boolean = { false }, cookie_header: (URL) -> String? = { null }): File {
 	var url = URL(material.url)
 	for (attempt in 0..5) {
-		check(allowed_download(url)) { "Invalid download URL" }
-		val connection = url.openConnection() as HttpsURLConnection
-		connection.connectTimeout = 15000
-		connection.readTimeout = 20000
+		check(!stopped()) { "Download cancelled" }
+		check(is_university_url(url)) { "Invalid download URL" }
+		val connection = university_connection(context, url)
+		connection.connectTimeout = if (timeout_ms > 0) timeout_ms else 15000
+		connection.readTimeout = if (timeout_ms > 0) timeout_ms else 20000
 		connection.instanceFollowRedirects = false
 		connection.setRequestProperty("Accept-Encoding", "identity")
+		if (url.host in listOf("edu.rsreu.ru", "elib.rsreu.ru")) cookie_header(url)?.let { connection.setRequestProperty("Cookie", it) }
 		try {
 			val status = connection.responseCode
 			if (status in 300..399) {
 				url = URL(url, connection.getHeaderField("Location") ?: error("Missing redirect"))
 				continue
 			}
-			check(status == 200) { "Download unavailable" }
-			check(connection.contentLengthLong <= maximum_pdf_size) { "PDF too large" }
+			check(status == 200) { "HTTP $status" }
+			check(connection.contentLengthLong <= size_limit) { "PDF too large" }
 			val file = File.createTempFile("shhdule-material-", ".pdf", context.cacheDir)
 			try {
 				connection.inputStream.buffered().use { input ->
@@ -261,10 +259,11 @@ internal fun download_material(context: Context, material: Material): File {
 						var size = signature.size.toLong()
 						val buffer = ByteArray(16384)
 						while (true) {
+							check(!stopped()) { "Download cancelled" }
 							val count = input.read(buffer)
 							if (count < 0) break
 							size += count
-							check(size <= maximum_pdf_size) { "PDF too large" }
+							check(size <= size_limit) { "PDF too large" }
 							output.write(buffer, 0, count)
 						}
 						check(connection.contentLengthLong < 0 || size == connection.contentLengthLong) { "Incomplete download" }
@@ -320,4 +319,19 @@ internal fun remember_saved_material(context: Context, uri: Uri, source: String 
 internal fun forget_saved_material(context: Context, item: SavedMaterial) {
 	store_saved_materials(context, read_saved_materials(context).filterNot { it.uri == item.uri })
 	runCatching { context.contentResolver.releasePersistableUriPermission(Uri.parse(item.uri), Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+}
+
+
+
+internal fun fetch_catalog_subject(context: Context, subject: MaterialSubject, stopped: () -> Boolean): List<Material> = buildList {
+	val sources = material_sources.filter { material_category(Material("", it.url, it.name)) == subject }.take(2)
+	for (source in sources) {
+		if (stopped()) break
+		try {
+			val document = university_html(context, source.url, 6000, 3 * 1024 * 1024)
+			addAll(parse_materials(document, source))
+		} catch (error: Exception) {
+			android.util.Log.w("shh-library", "Assistant catalog source unavailable: ${error.javaClass.simpleName}")
+		}
+	}
 }

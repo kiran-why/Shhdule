@@ -42,7 +42,7 @@ internal fun refresh_data(context: Context, requested_week: LocalDate = monday(t
 		} else if (config.university == "sheets") {
 			parse_sheet(download_workbook(), config.group, week)
 		} else {
-			val result = download_rsreu_week(config, week)
+			val result = download_rsreu_week(context, config, week)
 			group_id = result.first
 			result.second
 		}

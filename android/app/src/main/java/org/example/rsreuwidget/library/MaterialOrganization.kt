@@ -74,7 +74,7 @@ internal fun material_kind(material: Material): MaterialKind {
 		listOf("график учеб", "программа дисципл", "рабочая программа", "экзаменационн", "дипломникам", "инструкция для студентов", "оценочные материалы").any { it in title } -> MaterialKind.OTHER
 		"лаборатор" in title || Regex("(?<![\\p{L}\\p{N}_])лр(?![\\p{L}\\p{N}_])").containsMatchIn(title) || title.contains("комплект методических указаний") && material_subject(material) == MaterialSubject.PHYSICS -> MaterialKind.LABS
 		listOf("практическ", "практикум", "задачи", "задания", "practice", "курсовой работ", "контрольной работ", "оформления отчета").any { it in title } -> MaterialKind.PRACTICE
-		listOf("конспект лекций", "конспекты лекций", "курс лекций", "тексты лекций", "материалы лекций", "лекция по дисциплине", "лекции:", "лекция:", "слайды по дисциплине", "слайды ", "опорные конспекты по высшей математике", "краткий курс математики", "основы программирования цсп").any { it in title } || title.startsWith("лекция ") || title.startsWith("лекции ") || title.startsWith("lecture ") -> MaterialKind.LECTURES
+		listOf("конспект", "конспекты", "курс лекций", "тексты лекций", "материалы лекций", "лекция по дисциплине", "лекции:", "лекция:", "слайды по дисциплине", "слайды ", "опорные конспекты по высшей математике", "краткий курс математики", "основы программирования цсп").any { it in title } || title.startsWith("лекция ") || title.startsWith("лекции ") || title.startsWith("lecture ") -> MaterialKind.LECTURES
 		"метод" in title -> MaterialKind.GUIDES
 		listOf("пособие", "учебник", "курс", "учеб.", "учебное", "общая физика").any { it in title } -> MaterialKind.TEXTBOOKS
 		else -> MaterialKind.OTHER

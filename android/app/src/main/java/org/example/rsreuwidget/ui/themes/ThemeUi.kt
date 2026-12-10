@@ -6,6 +6,7 @@ import org.example.rsreuwidget.pets.heart_score
 import android.app.Dialog
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.Drawable
 import android.view.Gravity
 import android.graphics.drawable.ColorDrawable
 import android.view.View
@@ -23,9 +24,23 @@ import org.example.rsreuwidget.terminal.open_terminal
 import org.example.rsreuwidget.themes.ScheduleTheme
 import org.example.rsreuwidget.themes.SoftpawBackground
 import org.example.rsreuwidget.themes.ShhwareBackground
+import org.example.rsreuwidget.themes.SceneBackground
+import org.example.rsreuwidget.themes.shhware_eyes_enabled
 import org.example.rsreuwidget.themes.shhware_web_enabled
 import org.example.rsreuwidget.themes.schedule_theme
 import org.example.rsreuwidget.themes.theme_choices
+
+internal fun MainActivity.theme_background_drawable(for_menu: Boolean = false): Drawable {
+	if (!background_enabled(this)) return ColorDrawable(palette.background)
+	org.example.rsreuwidget.themes.custom_background(this, palette.background_image, palette.background)?.let { return it }
+	return when {
+		palette == ScheduleTheme.SOFTPAW -> SoftpawBackground(this)
+		palette == ScheduleTheme.SHHWARE -> ShhwareBackground(this,
+			draw_web = for_menu && shhware_web_enabled(this), draw_eyes = shhware_eyes_enabled(this))
+		palette.name in listOf("JUNGLE", "AQUATIC", "WINTER", "SPACE", "DESERT") -> SceneBackground(this, palette)
+		else -> ColorDrawable(palette.background)
+	}
+}
 
 @Suppress("DEPRECATION")
 internal fun MainActivity.apply_palette() {

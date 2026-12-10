@@ -5,6 +5,9 @@ import java.net.URI
 import org.jsoup.Connection
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
+import org.example.rsreuwidget.library.Material
+import org.example.rsreuwidget.library.MaterialSource
+import org.example.rsreuwidget.library.parse_materials
 
 internal const val journal_home = "https://edu.rsreu.ru/"
 internal const val attestation_url = journal_home + "attestation"
@@ -57,7 +60,7 @@ internal class JournalRepository(context: android.content.Context) {
 
 
 
-	fun login(login: String, password: String, remember: Boolean = true, marks: Boolean = false): JournalResult {
+	private fun authenticate(login: String, password: String, remember: Boolean): Connection {
 		val client = Jsoup.newSession().timeout(30000).maxBodySize(4 * 1024 * 1024)
 		val page = get_document(client, journal_home)
 		val form = page.selectFirst("form[name=auth_login]") ?: throw JournalFormatException()
@@ -93,46 +96,89 @@ internal class JournalRepository(context: android.content.Context) {
 			remember_failed = !credentials_saved
 			if (!cookie_saved) remembered.clear_cookie()
 		}
-		return fetch(client, marks)
+		return client
 	}
 
 
 
-	fun refresh(marks: Boolean = false): JournalResult {
+	fun login(login: String, password: String, remember: Boolean = true, marks: Boolean = false): JournalResult =
+		fetch(authenticate(login, password, remember), marks)
+
+
+
+	private fun <T> authorized(operation: (Connection) -> T): T {
 		val client = session ?: run {
-			val cookie = remembered.read() ?: run {
+			val cookie = remembered.read()
+			if (cookie == null) {
 				val credentials = remembered.credentials() ?: throw JournalLoginException()
-				return try {
-					login(credentials.first, credentials.second, true, marks)
+				try {
+					authenticate(credentials.first, credentials.second, true)
 				} catch (error: JournalLoginException) {
 					remembered.clear()
 					throw error
 				}
-			}
-			Jsoup.newSession().timeout(30000).maxBodySize(4 * 1024 * 1024).also {
+			} else Jsoup.newSession().timeout(30000).maxBodySize(4 * 1024 * 1024).also {
 				it.cookieStore().add(URI(journal_home), cookie)
 				session = it
 			}
 		}
 		return try {
-			val snapshot = fetch(client, marks)
+			val result = operation(client)
 			if (remembered.exists()) {
 				val cookie = client.cookieStore().get(URI(journal_home)).firstOrNull { it.name == "PHPSESSID" }
 				remember_failed = cookie == null || !remembered.save(cookie)
 				if (remember_failed) remembered.clear_cookie()
 			}
-			snapshot
+			result
 		} catch (error: JournalLoginException) {
 			session = null
 			remembered.clear_cookie()
 			val credentials = remembered.credentials() ?: throw error
-			return try {
-				login(credentials.first, credentials.second, true, marks)
+			try {
+				operation(authenticate(credentials.first, credentials.second, true))
 			} catch (login_error: JournalLoginException) {
 				remembered.clear()
 				throw login_error
 			}
 		}
+	}
+
+
+
+	fun refresh(marks: Boolean = false): JournalResult = authorized { fetch(it, marks) }
+
+
+
+	fun library_materials(login: String? = null, password: String? = null): List<Material> {
+		if (login != null && password != null) {
+			clear()
+			authenticate(login, password, true)
+		}
+		return authorized { client ->
+			val home = get_document(client, journal_home + "disciplines")
+			if (home.selectFirst("form[name=auth_login]") != null) throw JournalLoginException()
+			val pages = linkedMapOf(home.location() to home)
+			// Only follow discipline links actually supplied by the authenticated portal.
+			val links = home.select("a[href]").mapNotNull { anchor ->
+				val address = runCatching { portal_url(home.location(), anchor.absUrl("href")) }.getOrNull() ?: return@mapNotNull null
+				val uri = URI(address)
+				address.takeIf { (uri.path.startsWith("/disciplines/") || uri.path == "/disciplines" && uri.query != null) && uri.fragment == null && it !in pages }
+			}.distinct().take(20)
+			for (address in links) {
+				val document = get_document(client, address)
+				if (document.selectFirst("form[name=auth_login]") != null) throw JournalLoginException()
+				pages[address] = document
+			}
+			pages.flatMap { (address, document) -> parse_materials(document, MaterialSource("РГРТУ · учебные дисциплины", address)) }.distinctBy { it.url }
+		}
+	}
+
+
+
+	// Do not forward portal session cookies to the separate E-library host.
+	fun library_cookie(address: java.net.URL): String? {
+		if (address.protocol != "https" || address.host != "edu.rsreu.ru" || address.userInfo != null || address.port !in listOf(-1, 443)) return null
+		return session?.cookieStore()?.get(URI(journal_home))?.firstOrNull { it.name == "PHPSESSID" && !it.hasExpired() }?.let { "${it.name}=${it.value}" }
 	}
 
 

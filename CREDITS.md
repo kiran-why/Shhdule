@@ -15,5 +15,6 @@ A project LICENSE does not grant rights to third-party assets.
 | Shhware meow | User-supplied jg-032316-sfx-cat-meow.mp3 | Source and redistribution rights unverified |
 | Softpaw meow | Excerpt from user-supplied kot_-_myaukane.mp3 | Source and redistribution rights unverified |
 | Page action icons (refresh, today, source, attachment) | [Pixelarticons](https://github.com/halfmage/pixelarticons), selected PNGs from the user-supplied pack | MIT, Gerrit Halfmann; license bundled in assets/licenses/page-actions-pixelarticons.txt |
+| Alucard, Goku SSJ, Jotaro, Naruto Kyubi, DIO and Goku GBA pets | User-supplied sprite sheets from Alucard Hellsing pack, Jump Ultimate Stars (DS) and Dragon Ball: Advanced Adventure (GBA) | Copyright and redistribution permissions unverified. Do not treat the sprites as MIT-licensed; verify permission or replace/remove before public distribution. |
 
 Before distributing a new release, verify or replace the unverified resources. If assets have already been published without appropriate permissions, review the earlier releases and repository history as well.

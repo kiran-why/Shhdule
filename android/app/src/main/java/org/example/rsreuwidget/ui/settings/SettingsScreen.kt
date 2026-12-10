@@ -155,7 +155,6 @@ private fun MainActivity.faculty_input(initial: String): AutoCompleteTextView {
 
 
 internal fun MainActivity.render_settings(open_sections: Set<String> = emptySet()) {
-	ai_open = false
 	settings_open = true
 	header()
 	val config = settings(this)
@@ -246,8 +245,34 @@ internal fun MainActivity.render_settings(open_sections: Set<String> = emptySet(
 		tr(this, "Classic", "Стандартные", "Classiques")
 	), if (preferences(this).getBoolean(icon_style_key, icon_style_default)) 0 else 1) { index ->
 		preferences(this).edit().putBoolean(icon_style_key, index == 0).apply()
+		render_widgets(this)
 	}, LinearLayout.LayoutParams(-1, dp(44)))
 	extra.render_theme_options()
+	content.addView(command(tr(this, "Reset to defaults", "Сбросить оформление", "Rétablir les réglages d’apparence")) {
+		val (dialog, panel) = makeup_dialog(tr(this, "Reset appearance?", "Сбросить оформление?", "Réinitialiser l’apparence ?"))
+		panel.addView(text(tr(this, "Restore Shhware, pixel font and icons, and default appearance. Your account, group and files are kept.", "Вернуть Shhware, пиксельный шрифт, иконки и стандартное оформление. Аккаунт, группа и файлы сохранятся.", "Rétablir Shhware, la police et les icônes pixel. Le compte, le groupe et les fichiers sont conservés."), 13f))
+		panel.addView(command(tr(this, "Cancel", "Отмена", "Annuler")) { dialog.dismiss() })
+		panel.addView(command(tr(this, "Reset", "Сбросить", "Réinitialiser")) {
+			dialog.dismiss()
+			settings_commit?.invoke()
+			settings_commit = null
+			preferences(this).edit()
+				.putString("interface_theme", ScheduleTheme.SHHWARE.name)
+				.putInt("interface_font", 2).putInt("text_scale", 100)
+				.putBoolean("daily_theme", false).putBoolean("student_menu_icons", true)
+				.putBoolean("background_enabled", true).putBoolean("show_logo", true)
+				.putBoolean("shhware_web_enabled", true).putBoolean("shhware_eyes_enabled", false)
+				.putBoolean("cats_enabled", true).putInt("cat_choice", 0)
+				.putBoolean("sounds_enabled", true).apply()
+			interface_font = fonts.load(2)
+			apply_palette()
+			render_widgets(this)
+			val interface_section = tr(this, "Interface", "Интерфейс", "Interface")
+			val appearance_section = tr(this, "Theme and appearance", "Тема и оформление", "Thème et apparence")
+			render_settings(setOf(interface_section, "$interface_section/$appearance_section"))
+		})
+		show_makeup_dialog(dialog, panel)
+	}.align_settings_action())
 	section_gap(12)
 	settings_section(tr(this, "Typography", "Типографика", "Typographie"), nested = true)
 	content.addView(settings_label(tr(this, "Font", "Шрифт", "Police")))
@@ -300,11 +325,7 @@ internal fun MainActivity.render_settings(open_sections: Set<String> = emptySet(
 	section_gap(8)
 	content.addView(settings_label(tr(this, "Personal tools", "Личные инструменты", "Outils personnels")))
 	menu_item("makeups", tr(this, "Make-up classes", "Отработки", "Rattrapages"))
-	menu_item("ai", tr(this, "Assistant", "Ассистент", "Assistant"))
 	menu_item("tasks", tr(this, "Tasks", "Задачи", "Tâches"))
-	campus_item(org.example.rsreuwidget.campus.CampusPage.GAMES)
-	settings_section(tr(this, "Assistant", "Ассистент", "Assistant"))
-	content.addView(command(tr(this, "API connection", "Подключение API", "Connexion API")) { open_ai_setup() }.align_settings_action())
 	settings_section(tr(this, "Notifications", "Уведомления", "Notifications"))
 	extra.render_notifications()
 	settings_section(tr(this, "Updates", "Обновления", "Mises à jour"))

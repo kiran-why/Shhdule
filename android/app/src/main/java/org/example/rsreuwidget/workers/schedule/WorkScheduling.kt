@@ -23,8 +23,8 @@ internal const val clock_work = "widget-clock"
 
 internal fun schedule_periodic(context: Context) {
 	configure_reminders(context)
-	val cleanup = PeriodicWorkRequestBuilder<RagCleanupWorker>(1, TimeUnit.DAYS).build()
-	WorkManager.getInstance(context).enqueueUniquePeriodicWork("rag-trash-cleanup", ExistingPeriodicWorkPolicy.KEEP, cleanup)
+	WorkManager.getInstance(context).cancelUniqueWork("rag-trash-cleanup")
+	WorkManager.getInstance(context).cancelAllWorkByTag("org.example.rsreuwidget.workers.RagImportWorker")
 	val request = PeriodicWorkRequestBuilder<RefreshWorker>(1, TimeUnit.HOURS).build()
 	WorkManager.getInstance(context).enqueueUniquePeriodicWork("schedule-hourly", ExistingPeriodicWorkPolicy.KEEP, request)
 

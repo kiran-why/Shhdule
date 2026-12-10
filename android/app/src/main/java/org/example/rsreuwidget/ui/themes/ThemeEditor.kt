@@ -59,14 +59,14 @@ private fun MainActivity.choose_theme_color(field: EditText) {
 
 
 
-internal fun MainActivity.open_theme_editor(selected_id: String, on_saved: (String) -> Unit) {
+internal fun MainActivity.open_theme_editor(selected_id: String, draft: ScheduleTheme? = null, on_saved: (String) -> Unit) {
 	val (dialog, panel) = makeup_dialog(tr(this, "Theme editor", "Конструктор тем", "Éditeur de thèmes"), full_screen = true)
 	val choices = theme_choices(this)
 	val new_name = tr(this, "New theme", "Новая тема", "Nouveau thème")
 	val blank = ScheduleTheme.CUSTOM.copy(label = new_name, background = 0xFF151515.toInt(), surface = 0xFF202020.toInt(),
 		primary = 0xFFE6E6E6.toInt(), muted = 0xFFAAAAAA.toInt(), accent = 0xFFB5B5B5.toInt())
-	var editing_id = selected_id.takeIf { it.startsWith("CUSTOM") && choices.any { choice -> choice.first == it } }
-	val initial_theme = choices.firstOrNull { it.first == selected_id }?.second?.let {
+	var editing_id = selected_id.takeIf { draft == null && it.startsWith("CUSTOM") && choices.any { choice -> choice.first == it } }
+	val initial_theme = draft ?: choices.firstOrNull { it.first == selected_id }?.second?.let {
 		if (editing_id == null) it.copy(label = (it.label + " · " + tr(this, "Custom", "Своя", "Perso")).take(40)) else it
 	} ?: blank
 	val initial = theme_json(initial_theme)
@@ -275,7 +275,7 @@ internal fun MainActivity.open_theme_editor(selected_id: String, on_saved: (Stri
 			if (background_image != null) org.example.rsreuwidget.settings.preferences(this).edit().putBoolean("background_enabled", true).apply()
 			on_saved(id)
 			dialog.dismiss()
-			Toast.makeText(this, tr(this,"Theme selected. Save settings to apply.","Тема выбрана. Сохрани настройки для применения.","Thème sélectionné. Enregistrez les paramètres."), Toast.LENGTH_LONG).show()
+			if (draft == null) Toast.makeText(this, tr(this,"Theme selected. Save settings to apply.","Тема выбрана. Сохрани настройки для применения.","Thème sélectionné. Enregistrez les paramètres."), Toast.LENGTH_LONG).show()
 		}.onFailure { Toast.makeText(this, tr(this,"Could not save theme","Не удалось сохранить тему","Impossible d’enregistrer le thème"), Toast.LENGTH_SHORT).show() }
 	}
 	panel.addView(command(tr(this,"Save theme","Сохранить тему","Enregistrer le thème")) { save(false) })

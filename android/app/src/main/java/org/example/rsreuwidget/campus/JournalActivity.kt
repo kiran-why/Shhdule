@@ -22,12 +22,19 @@ private const val portal_home = "https://edu.rsreu.ru/"
 class JournalActivity : Activity() {
 	private lateinit var browser: WebView
 	private lateinit var root: LinearLayout
+	private var allowed_host = portal_host
+	private var allowed_home = portal_home
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
 		val palette = schedule_theme(this)
-		val page = if (intent.getStringExtra("page") == "marks") "marks" else "attestation"
-		val page_url = portal_home + page
+		val library = intent.getStringExtra("page") == "library"
+		if (library) {
+			allowed_host = "elib.rsreu.ru"
+			allowed_home = "https://elib.rsreu.ru/"
+		}
+		val page = if (library) "" else if (intent.getStringExtra("page") == "marks") "marks" else "attestation"
+		val page_url = allowed_home + page
 		window.statusBarColor = palette.background
 		window.navigationBarColor = palette.background
 		root = LinearLayout(this).apply {
@@ -35,7 +42,7 @@ class JournalActivity : Activity() {
 			setBackgroundColor(palette.background)
 		}
 		val heading = TextView(this).apply {
-			text = if (page == "marks") tr(this@JournalActivity, "Marks", "Ведомость", "Résultats") else tr(this@JournalActivity, "Attestation", "Аттестация", "Évaluation")
+			text = if (library) tr(this@JournalActivity, "E-library", "ЭБС РГРТУ", "Bibliothèque RSREU") else if (page == "marks") tr(this@JournalActivity, "Marks", "Ведомость", "Résultats") else tr(this@JournalActivity, "Attestation", "Аттестация", "Évaluation")
 			setTextColor(palette.primary)
 			textSize = 17f
 			gravity = Gravity.CENTER
@@ -44,7 +51,7 @@ class JournalActivity : Activity() {
 		}
 		root.addView(heading)
 		val origin = TextView(this).apply {
-			text = portal_host
+			text = allowed_host
 			setTextColor(palette.muted)
 			gravity = Gravity.CENTER
 			typeface = Typeface.MONOSPACE
@@ -65,8 +72,12 @@ class JournalActivity : Activity() {
 			actions.addView(button, LinearLayout.LayoutParams(0, -2, 1f))
 		}
 		action(tr(this, "Back", "Назад", "Retour")) { finish() }
-		action(tr(this, "Results", "Результаты", "Résultats")) { browser.loadUrl(page_url) }
-		action(tr(this, "Portal", "Портал", "Portail")) { browser.loadUrl(portal_home) }
+		if (library) {
+			action(tr(this, "Done", "Готово", "Terminé")) { CookieManager.getInstance().flush(); finish() }
+		} else {
+			action(tr(this, "Results", "Результаты", "Résultats")) { browser.loadUrl(page_url) }
+			action(tr(this, "Portal", "Портал", "Portail")) { browser.loadUrl(allowed_home) }
+		}
 		root.addView(actions)
 		browser = WebView(this).apply {
 			settings.javaScriptEnabled = true
@@ -80,7 +91,7 @@ class JournalActivity : Activity() {
 				override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
 					if (!allowed_portal(Uri.parse(url))) {
 						view.stopLoading()
-						view.loadUrl(portal_home)
+						view.loadUrl(allowed_home)
 					}
 				}
 
@@ -98,11 +109,12 @@ class JournalActivity : Activity() {
 
 
 
-	private fun allowed_portal(uri: Uri): Boolean = uri.scheme == "https" && uri.host == portal_host && uri.userInfo == null && (uri.port == -1 || uri.port == 443)
+	private fun allowed_portal(uri: Uri): Boolean = uri.scheme == "https" && uri.host == allowed_host && uri.userInfo == null && (uri.port == -1 || uri.port == 443)
 
 
 
 	override fun onDestroy() {
+		CookieManager.getInstance().flush()
 		root.removeView(browser)
 		browser.stopLoading()
 		browser.destroy()

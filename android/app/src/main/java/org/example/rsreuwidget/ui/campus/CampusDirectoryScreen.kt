@@ -47,16 +47,10 @@ import org.example.rsreuwidget.library.forget_saved_material
 import org.example.rsreuwidget.settings.tr
 
 internal fun MainActivity.render_campus_directory() {
-	content.addView(text(tr(this, "Campus buildings", "Корпуса РГРТУ", "Bâtiments du campus"), 17f))
-	content.addView(text(tr(this, "Ryazan, Gagarina St., 59/1", "Рязань, ул. Гагарина, 59/1", "Riazan, rue Gagarina, 59/1"), 14f))
-	content.addView(command(tr(this, "Official building directory", "Официальный справочник корпусов", "Annuaire officiel des bâtiments")) {
-		campus_open(Uri.parse("https://quality.rsreu.ru/vuz/ahr/khozyajstvennoe-upravlenie"))
-	})
-	content.addView(command(tr(this, "University structure", "Структура университета", "Structure de l’université")) {
-		campus_open(Uri.parse("https://rsreu.ru/vuz/structure"))
-	})
-	content.addView(command(tr(this, "Open on map", "Открыть на карте", "Ouvrir sur la carte")) {
-		campus_open(Uri.parse("https://www.openstreetmap.org/search?query=" + Uri.encode("Рязань, Гагарина 59/1")))
-	})
-	content.addView(text(tr(this, "Verified floor plans are not available yet.", "Проверенных поэтажных планов пока нет.", "Plans d’étage vérifiés non disponibles."), 12f, muted))
+	section_gap(24)
+	content.addView(text(tr(this, "Campus map", "Карта РГРТУ", "Plan du campus"), 20f).apply { gravity = android.view.Gravity.CENTER })
+	section_gap(12)
+	content.addView(text(tr(this, "Development temporarily paused", "Работа над картой временно приостановлена", "Développement temporairement suspendu"), 16f).apply { gravity = android.view.Gravity.CENTER })
+	section_gap(8)
+	content.addView(text(tr(this, "This section will return when verified campus plans are available.", "Вернёмся к этому разделу, когда будут доступны проверенные планы университета.", "Cette rubrique reviendra lorsque les plans vérifiés seront disponibles."), 14f, muted).apply { gravity = android.view.Gravity.CENTER })
 }

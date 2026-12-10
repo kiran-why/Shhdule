@@ -39,6 +39,16 @@ internal fun MainActivity.show_diagnostics() {
 	val (dialog, panel) = makeup_dialog(tr(this, "Diagnostics", "Диагностика", "Diagnostic"))
 	val message = text("$heading\n\nWorkManager: checking…", 13f)
 	panel.addView(message)
+	var network_report: String? = null
+	panel.addView(command(tr(this, "Copy network report", "Копировать отчёт сети", "Copier le rapport réseau")) {
+		val report = network_report
+		if (report == null) {
+			Toast.makeText(this, tr(this, "Network check in progress", "Проверка сети ещё выполняется", "Vérification du réseau en cours"), Toast.LENGTH_SHORT).show()
+		} else {
+			val clipboard = getSystemService(android.content.ClipboardManager::class.java)
+			clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("Shhdule network", report))
+		}
+	})
 	panel.addView(command(getString(android.R.string.ok)) { dialog.dismiss() })
 	show_makeup_dialog(dialog, panel)
 	Thread {
@@ -56,8 +66,14 @@ internal fun MainActivity.show_diagnostics() {
 				.joinToString(", ") { label(it.state.name) }.ifBlank { tr(this, "not scheduled", "не назначено", "non planifié") } }.getOrDefault(tr(this, "unknown", "неизвестно", "inconnu"))
 			"$name: $state"
 		}
+		val network = org.example.rsreuwidget.network.university_route_report(app)
 		val hint = tr(this, "ENQUEUED means the task is queued and waiting for Android conditions.", "ENQUEUED означает, что задача поставлена в очередь и ждёт условий Android.", "ENQUEUED signifie que la tâche attend les conditions Android.")
-		runOnUiThread { if (dialog.isShowing && !isDestroyed) message.text = "$heading\n\n$states\n\n$hint" }
+		runOnUiThread {
+			if (dialog.isShowing && !isDestroyed) {
+				network_report = network
+				message.text = "$heading\n\n$states\n\n$network\n\n$hint"
+			}
+		}
 	}.start()
 }
 

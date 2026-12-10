@@ -24,6 +24,13 @@ import org.example.rsreuwidget.settings.tr
 internal fun MainActivity.find_free_rooms(catalog: BrowseCatalog, filters: Map<String, String>) {
 	val date = selected_date
 	val rooms = catalog.targets.distinctBy { it.value }
+	fun floor(option: BrowseOption): Int? = Regex("(?<![0-9])[1-9][0-9]{2}(?![0-9])").find(option.label)?.value?.first()?.digitToInt()
+	val floors = rooms.mapNotNull(::floor).distinct().sorted()
+	val floor_options = mutableListOf<Int?>().apply {
+		addAll(floors)
+		if (isEmpty() || rooms.any { floor(it) == null }) add(null)
+	}
+	var selected_floor = floor_options.firstOrNull()
 	val dialog = Dialog(this)
 	val cancelled = AtomicBoolean(false)
 	dialog.setOnDismissListener { cancelled.set(true) }
@@ -36,38 +43,37 @@ internal fun MainActivity.find_free_rooms(catalog: BrowseCatalog, filters: Map<S
 	cell(heading, text(tr(this, "Free rooms · $date", "Свободные аудитории · $date", "Salles libres · $date"), 15f), 5f)
 	cell(heading, close_icon { dialog.dismiss() })
 	panel.addView(heading)
+	panel.addView(settings_label(tr(this, "Floor (by room number)", "Этаж (по номеру аудитории)", "Étage (selon le numéro)")))
+	val status = text("", 12f, muted)
+	val results = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+	val floor_picker = dropdown(floor_options.map { it?.toString() ?: tr(this, "Unknown", "Не определён", "Inconnu") }, 0, on_select = { index ->
+		selected_floor = floor_options.getOrNull(index)
+		status.text = ""
+		results.removeAllViews()
+	})
+	panel.addView(floor_picker, LinearLayout.LayoutParams(-1, dp(44)))
 	val start_input = settings_input(if (date == today()) moscow_time().withSecond(0).withNano(0).toString() else "09:00")
 	val end_input = settings_input("18:00")
 	panel.addView(settings_label(tr(this, "From (HH:mm, MSK)", "С (ЧЧ:ММ, МСК)", "De (HH:mm, MSK)")))
 	panel.addView(start_input, LinearLayout.LayoutParams(-1, dp(44)))
 	panel.addView(settings_label(tr(this, "Until (HH:mm, MSK)", "До (ЧЧ:ММ, МСК)", "À (HH:mm, MSK)")))
 	panel.addView(end_input, LinearLayout.LayoutParams(-1, dp(44)))
-	panel.addView(text(tr(this, "No scheduled classes does not guarantee access. Checks 8 rooms per batch.", "Отсутствие пар не гарантирует доступ. Проверяем по 8 аудиторий.", "L’absence de cours ne garantit pas l’accès. Vérification par lots de 8 salles."), 12f, muted))
-	val status = text("", 12f, muted)
+	panel.addView(text(tr(this, "No scheduled classes does not guarantee access.", "Отсутствие пар не гарантирует доступ.", "L’absence de cours ne garantit pas l’accès."), 12f, muted))
 	panel.addView(status)
-	val results = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
 	var offset = 0
 	var unknown = 0
 	var free = 0
-	var previous_interval: Pair<LocalTime, LocalTime>? = null
 	lateinit var scan: android.widget.TextView
-	scan = command(tr(this, "Search / next batch", "Поиск / следующая порция", "Rechercher / lot suivant"), true) {
+	scan = command(tr(this, "Search", "Поиск", "Rechercher"), true) {
 		val start = runCatching { LocalTime.parse(start_input.text.toString().trim()) }.getOrNull()
 		val end = runCatching { LocalTime.parse(end_input.text.toString().trim()) }.getOrNull()
 		if (start == null || end == null || start >= end) {
 			status.text = tr(this, "Invalid time interval", "Неверный интервал времени", "Intervalle horaire invalide")
 			return@command
 		}
-		val interval = start to end
-		if (interval != previous_interval) {
-			previous_interval = interval
-			offset = 0; unknown = 0; free = 0; results.removeAllViews()
-		}
-		if (offset >= rooms.size) {
-			status.text = tr(this, "All ${rooms.size} rooms checked", "Проверено аудиторий: ${rooms.size}", "${rooms.size} salles vérifiées")
-			return@command
-		}
-		val batch = rooms.drop(offset).take(8)
+		offset = 0; unknown = 0; free = 0; results.removeAllViews()
+		val batch = rooms.filter { floor(it) == selected_floor }
+		floor_picker.isEnabled = false
 		scan.isEnabled = false
 		start_input.isEnabled = false; end_input.isEnabled = false
 		status.text = tr(this, "Checking schedules…", "Проверяем расписание…", "Vérification des emplois du temps…")
@@ -93,12 +99,13 @@ internal fun MainActivity.find_free_rooms(catalog: BrowseCatalog, filters: Map<S
 					if (available == null) unknown++
 					if (available == true) {
 						free++
-						results.addView(browse_field(option.label) { dialog.dismiss(); open_browse_target(BrowseMode.ROOM, option) })
+						results.addView(browse_field(option.label) { dialog.dismiss(); open_browse_target(BrowseMode.ROOM, option, filters) })
 					}
 				}
 				offset += checked.size
-				status.text = tr(this, "$offset/${rooms.size} checked · $free free · $unknown unknown", "Проверено $offset/${rooms.size} · свободно $free · неизвестно $unknown", "$offset/${rooms.size} vérifiées · $free libres · $unknown inconnues")
+				status.text = tr(this, "$offset/${batch.size} checked · $free free · $unknown unknown", "Проверено $offset/${batch.size} · свободно $free · неизвестно $unknown", "$offset/${batch.size} vérifiées · $free libres · $unknown inconnues")
 				scan.isEnabled = true
+				floor_picker.isEnabled = true
 				start_input.isEnabled = true; end_input.isEnabled = true
 			}
 		}

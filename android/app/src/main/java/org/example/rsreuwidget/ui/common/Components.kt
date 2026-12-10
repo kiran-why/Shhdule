@@ -111,8 +111,6 @@ internal fun MainActivity.header() {
 	heart_flight.cancel()
 	heart_flight.on_catch = null
 	cat.set_active(false)
-	ai_toolbar.removeAllViews()
-	ai_toolbar.visibility = View.GONE
 	content.removeAllViews()
 	val top = FrameLayout(this)
 	val logo = ImageView(this).apply {
@@ -130,27 +128,8 @@ internal fun MainActivity.header() {
 		}
 	}
 	val show_logo = palette == ScheduleTheme.SHHWARE && org.example.rsreuwidget.settings.preferences(this).getBoolean("show_logo", true)
-	val chat = ai_open && !settings_open
-	val arcade = !settings_open && !chat && campus.page == CampusPage.GAMES
-	if (show_logo && !chat)
+	if (show_logo)
 		top.addView(logo, FrameLayout.LayoutParams(dp(44), dp(44), Gravity.END or Gravity.CENTER_VERTICAL))
-	if (chat) {
-		val store = org.example.rsreuwidget.ai.AiChatStore(this)
-		val current_id = store.ensure_current()
-		val idle = !ai_chat_busy && !ai_attachment_busy
-		val actions = row().apply {
-			addView(ai_toolbar_icon(interface_icon(R.drawable.pixel_new_chat, R.drawable.ai_new_chat), tr(this@header, "New chat", "Новый чат", "Nouvelle discussion"), idle && store.messages(current_id).isNotEmpty()) {
-				create_ai_chat()
-			}, LinearLayout.LayoutParams(dp(40), dp(44)))
-			addView(ai_toolbar_icon(interface_icon(R.drawable.pixel_study_base, R.drawable.ai_study_library), tr(this@header, "Study library", "Учебная база", "Base de cours"), idle) {
-				open_rag_materials()
-			}, LinearLayout.LayoutParams(dp(40), dp(44)))
-			addView(ai_toolbar_icon(interface_icon(R.drawable.pixel_chat_history, R.drawable.ai_history), tr(this@header, "History", "История чатов", "Historique"), idle) {
-				open_ai_history()
-			}, LinearLayout.LayoutParams(dp(40), dp(44)))
-		}
-		top.addView(actions, FrameLayout.LayoutParams(-2, -1, Gravity.END or Gravity.CENTER_VERTICAL))
-	}
 	val corner = if (settings_open) command(navigation_marker(this, false)) { onBackPressed() }.apply {
 		textSize = 24f
 		contentDescription = tr(this@header, "Back", "Назад", "Retour")
@@ -169,32 +148,46 @@ internal fun MainActivity.header() {
 			gravity = Gravity.CENTER
 			maxLines = 1
 			ellipsize = android.text.TextUtils.TruncateAt.END
-			if (chat) setAutoSizeTextTypeUniformWithConfiguration(10, 16, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
 			if (palette.system_font) setTypeface(display_font, Typeface.BOLD)
 		}, FrameLayout.LayoutParams(-1, -1).apply {
 			marginStart = dp(44)
-			marginEnd = dp(if (chat) 120 else 44)
+			marginEnd = dp(44)
 		})
 	}
-	if (!settings_open && !arcade) section_gap(8)
-	if (ai_open && !settings_open) ai_toolbar.addView(top, LinearLayout.LayoutParams(-1, dp(44)))
-	else content.addView(top, LinearLayout.LayoutParams(-1, dp(44)))
+	if (!settings_open) section_gap(8)
+	content.addView(top, LinearLayout.LayoutParams(-1, dp(44)))
 	val show_cat = !settings_open && palette.cat_height > 0 && cats_enabled(this)
 	if (settings_open) {
 		content.addView(text(tr(this, "Settings", "Настройки", "Paramètres"), 18f).apply {
 			gravity = Gravity.CENTER
 		}, LinearLayout.LayoutParams(-1, dp(64)))
 	} else if (show_cat) {
-		if (!arcade && !chat) section_gap(8)
+		section_gap(8)
 		cat.set_softpaw(palette == ScheduleTheme.SOFTPAW)
-		content.addView(cat, LinearLayout.LayoutParams(-1, dp(if (arcade) 48 else 64)))
+		content.addView(cat, LinearLayout.LayoutParams(-1, dp(64)))
 		cat.set_active(foreground)
 	}
 	if (!settings_open && !show_cat) section_gap(4)
 	if (show_cat && cat.is_dino()) {
 		content.addView(View(this).apply { setBackgroundColor(0xFF808080.toInt()) }, LinearLayout.LayoutParams(-1, dp(1).coerceAtLeast(1)).apply { bottomMargin = dp(8) })
 	} else rule(if (show_cat) 0 else 8)
-	if (!settings_open && !arcade && campus.page != CampusPage.LIBRARY) section_gap(8)
+	if (!settings_open && campus.page != CampusPage.LIBRARY) section_gap(8)
+}
+
+
+
+internal fun MainActivity.icon_button(icon: Int, label: String, enabled: Boolean, action: () -> Unit): ImageView = ImageView(this).apply {
+	setImageResource(icon)
+	(drawable as? android.graphics.drawable.BitmapDrawable)?.isFilterBitmap = false
+	setColorFilter(palette.primary)
+	scaleType = ImageView.ScaleType.FIT_CENTER
+	setPadding(dp(12), dp(8), dp(12), dp(8))
+	contentDescription = label
+	tooltipText = label
+	isFocusable = true
+	setOnClickListener { action() }
+	isEnabled = enabled
+	alpha = if (enabled) 1f else .4f
 }
 
 

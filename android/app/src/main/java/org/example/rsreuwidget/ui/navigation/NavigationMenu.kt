@@ -7,6 +7,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.LayerDrawable
 import android.os.Build
 import android.view.Gravity
 import android.view.MotionEvent
@@ -26,6 +27,10 @@ import org.example.rsreuwidget.settings.preferences
 import org.example.rsreuwidget.settings.tr
 import org.example.rsreuwidget.terminal.close_terminal
 
+private val student_menu_bitmaps = android.util.LruCache<Int, Bitmap>(32)
+
+
+
 private fun MainActivity.student_menu_icon(key: String, ink: Int): BitmapDrawable? {
 	val resource = when (key) {
 		"groups" -> R.drawable.student_menu_groups
@@ -38,24 +43,16 @@ private fun MainActivity.student_menu_icon(key: String, ink: Int): BitmapDrawabl
 		"qa" -> R.drawable.student_menu_qa
 		"makeups" -> R.drawable.student_menu_makeups
 		"tasks" -> R.drawable.student_menu_tasks
-		"games" -> R.drawable.student_menu_games
 		"settings" -> R.drawable.student_menu_settings
-		"ai" -> R.drawable.pixel_ai_assistant
 		else -> return null
 	}
-	val source = BitmapFactory.decodeResource(resources, resource) ?: return null
-	val pixels = IntArray(source.width * source.height)
-	source.getPixels(pixels, 0, source.width, 0, 0, source.width, source.height)
-
-	// New icons are alpha masks. Use the current foreground color for every visible pixel.
-	for (index in pixels.indices) {
-		val pixel = pixels[index]
-		if (Color.alpha(pixel) == 0) continue
-		pixels[index] = Color.argb(Color.alpha(pixel) * Color.alpha(ink) / 255, Color.red(ink), Color.green(ink), Color.blue(ink))
+	val bitmap = student_menu_bitmaps.get(resource) ?: BitmapFactory.decodeResource(resources, resource)?.also {
+		student_menu_bitmaps.put(resource, it)
+	} ?: return null
+	return BitmapDrawable(resources, bitmap).apply {
+		isFilterBitmap = false
+		setTint(ink)
 	}
-
-	val bitmap = Bitmap.createBitmap(pixels, source.width, source.height, Bitmap.Config.ARGB_8888)
-	return BitmapDrawable(resources, bitmap).apply { isFilterBitmap = false }
 }
 
 
@@ -93,15 +90,15 @@ internal fun MainActivity.open_navigation_menu() {
 	val drip = !fullscreen && style == MenuStyle.DRIP
 	fun column() = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
 	val panel = column().apply {
-		if (!drip) {
-			background = if (fullscreen) ColorDrawable(palette.background) else menu_shape(style)
-			val padding = dp(if (fullscreen) 16 else 12)
-			setPadding(padding, dp(12), padding, dp(12))
-		}
+		background = if (!fullscreen && !drip)
+			LayerDrawable(arrayOf(theme_background_drawable(for_menu = true), menu_shape(style, fill_alpha = 0)))
+		else theme_background_drawable(for_menu = true)
+		val padding = dp(if (fullscreen) 16 else 12)
+		setPadding(padding, dp(12), padding, dp(12))
 	}
 	fun section(id: Int) = column().apply {
 		if (drip) {
-			background = menu_shape(style, fragment = id)
+			background = menu_shape(style, fragment = id, fill_alpha = 224)
 			setPadding(dp(12), dp(3), dp(30), dp(if (id == 4) 8 else 20))
 		}
 	}
@@ -114,7 +111,7 @@ internal fun MainActivity.open_navigation_menu() {
 	val heading = row().apply { setPadding(dp(12), 0, 0, 0) }
 	heading.addView(text(tr(this, "Menu", "Меню", "Menu"), 16f), LinearLayout.LayoutParams(0, -2, 1f))
 	heading.addView(ImageView(this).apply {
-		setImageResource(R.drawable.makeup_delete)
+			setImageResource(interface_icon(R.drawable.pixel_action_cross, R.drawable.makeup_delete))
 		setColorFilter(palette.primary)
 		setPadding(dp(12), dp(12), dp(12), dp(12))
 		scaleType = ImageView.ScaleType.FIT_CENTER
@@ -133,7 +130,7 @@ internal fun MainActivity.open_navigation_menu() {
 		entries.add(NavigationMenuEntry(key, section_id, icon, active, settings_item, dialog_only, action))
 	}
 	if (org.example.rsreuwidget.campus.menu_section_enabled(this, "groups"))
-		item(1, R.drawable.navigation_groups, "groups", !settings_open && !makeups_open && !tasks_open && !ai_open && campus.page == null && browse_mode == null) {
+		item(1, R.drawable.navigation_groups, "groups", !settings_open && !makeups_open && !tasks_open && campus.page == null && browse_mode == null) {
 			switch_browse(null)
 		}
 	if (settings(this).university == "rsreu") {
@@ -142,9 +139,7 @@ internal fun MainActivity.open_navigation_menu() {
 		if (org.example.rsreuwidget.campus.menu_section_enabled(this, "rooms"))
 			item(1, R.drawable.navigation_rooms, "rooms", !settings_open && browse_mode == BrowseMode.ROOM) { switch_browse(BrowseMode.ROOM) }
 	}
-	if (settings(this).university == "rsreu" && CampusPage.values().any {
-		it != CampusPage.GAMES && org.example.rsreuwidget.campus.campus_page_enabled(this, it)
-	}) {
+	if (settings(this).university == "rsreu") {
 		if (org.example.rsreuwidget.campus.campus_page_enabled(this, CampusPage.ATTESTATION))
 			item(2, R.drawable.navigation_attestation, "attestation", !settings_open && campus.page == CampusPage.ATTESTATION) { open_campus(CampusPage.ATTESTATION) }
 		if (org.example.rsreuwidget.campus.campus_page_enabled(this, CampusPage.LIBRARY))
@@ -152,7 +147,7 @@ internal fun MainActivity.open_navigation_menu() {
 		if (org.example.rsreuwidget.campus.campus_page_enabled(this, CampusPage.CONTACTS))
 			item(2, R.drawable.navigation_contacts, "contacts", !settings_open && campus.page == CampusPage.CONTACTS) { open_campus(CampusPage.CONTACTS) }
 		if (org.example.rsreuwidget.campus.campus_page_enabled(this, CampusPage.MAP))
-			item(2, R.drawable.navigation_rooms, "map", !settings_open && campus.page == CampusPage.MAP) { open_campus(CampusPage.MAP) }
+			item(2, R.drawable.navigation_map, "map", !settings_open && campus.page == CampusPage.MAP) { open_campus(CampusPage.MAP) }
 	}
 	if (org.example.rsreuwidget.campus.menu_section_enabled(this, "makeups"))
 		item(3, R.drawable.navigation_makeups, "makeups", !settings_open && makeups_open) {
@@ -173,18 +168,6 @@ internal fun MainActivity.open_navigation_menu() {
 			tasks_open = true
 			render_schedule()
 		}
-	if (org.example.rsreuwidget.campus.campus_page_enabled(this, CampusPage.GAMES))
-		item(4, R.drawable.navigation_games, "games", campus.page == CampusPage.GAMES) { open_campus(CampusPage.GAMES) }
-	if (org.example.rsreuwidget.campus.menu_section_enabled(this, "ai"))
-		item(5, R.drawable.navigation_ai, "ai", !settings_open && ai_open) {
-			ai_open = true
-			makeups_open = false
-			tasks_open = false
-			browse_mode = null
-			campus.page = null
-			render_schedule()
-			scroll.post { if (ai_open) scroll.fullScroll(View.FOCUS_DOWN) }
-		}
 	if (org.example.rsreuwidget.campus.campus_page_enabled(this, CampusPage.QA))
 		item(5, R.drawable.navigation_qa, "qa", !settings_open && campus.page == CampusPage.QA) { open_campus(CampusPage.QA) }
 	item(6, R.drawable.navigation_settings, "settings", settings_open, settings_item = true) { render_settings() }
@@ -203,10 +186,9 @@ internal fun MainActivity.open_navigation_menu() {
 			setOnClickListener {
 				dialog.dismiss()
 				if (entry_data.dialog_only) { entry_data.action(); return@setOnClickListener }
-				if (entry_data.settings_item && settings_open) return@setOnClickListener
+				if (entry_data.active && terminal_screen == null) return@setOnClickListener
 				if (terminal_screen != null) close_terminal()
 				if (!entry_data.settings_item) campus.page = null
-				if (!entry_data.settings_item) ai_open = false
 				if (settings_open) { settings_commit?.invoke(); settings_commit = null }
 				settings_open = false
 				free_rooms_requested = false
@@ -259,6 +241,7 @@ internal fun MainActivity.open_navigation_menu() {
 	current_group?.let { navigation.addView(it, LinearLayout.LayoutParams(-1, -2)) }
 	val scroller = ScrollView(this).apply {
 		isFillViewport = false
+		setBackgroundColor(Color.TRANSPARENT)
 		addView(navigation)
 	}
 	panel.addView(scroller, LinearLayout.LayoutParams(-1, 0, 1f))
@@ -283,7 +266,7 @@ internal fun MainActivity.open_navigation_menu() {
 	dialog.setCanceledOnTouchOutside(!fullscreen)
 	dialog.window?.apply {
 		if (fullscreen) {
-			setBackgroundDrawable(ColorDrawable(palette.background))
+			setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
 			setGravity(Gravity.TOP or Gravity.CENTER_HORIZONTAL)
 			clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
 			setWindowAnimations(0)

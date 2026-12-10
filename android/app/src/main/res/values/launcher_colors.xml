@@ -1,0 +1,5 @@
+<resources>
+    <color name="launcher_original_background">#000000</color>
+    <color name="launcher_softpaw_background">#FFFAFD</color>
+    <color name="launcher_terminal_background">#161616</color>
+</resources>

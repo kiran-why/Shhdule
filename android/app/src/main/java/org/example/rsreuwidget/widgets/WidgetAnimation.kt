@@ -16,7 +16,11 @@ internal fun bind_widget_animation(context: Context, views: RemoteViews, theme: 
 	}
 	val ids = intArrayOf(R.id.widget_frame_0, R.id.widget_frame_1, R.id.widget_frame_2, R.id.widget_frame_3)
 	val animation = RemoteViews(context.packageName, R.layout.widget_scene_animation)
-	for (index in ids.indices) animation.setImageViewResource(ids[index], frames[index])
+	val opacity = org.example.rsreuwidget.settings.preferences(context).getInt("widget_opacity", 100).coerceIn(0, 100)
+	for (index in ids.indices) {
+		animation.setImageViewResource(ids[index], frames[index])
+		animation.setInt(ids[index], "setImageAlpha", 255 * opacity / 100)
+	}
 	views.removeAllViews(R.id.widget_animation_host)
 	views.addView(R.id.widget_animation_host, animation)
 	return true

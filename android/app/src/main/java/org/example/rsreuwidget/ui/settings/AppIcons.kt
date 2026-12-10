@@ -27,6 +27,7 @@ private const val icon_import_request = 220
 private const val icon_export_request = 221
 private const val rsreu_icon_url = "https://rasp.rsreu.ru/img/favicon.png"
 private val launcher_aliases = listOf("Default", "Softpaw", "Terminal")
+private val launcher_resources = listOf(R.mipmap.shhdule_original, R.mipmap.shhdule_softpaw, R.mipmap.shhdule_terminal)
 
 private fun custom_icon(context: Context) = File(context.filesDir, "custom-launcher-icon.png")
 
@@ -73,31 +74,47 @@ private fun MainActivity.pin_icon(id: String, icon: Icon) {
 
 private fun MainActivity.launcher_component(name: String) = ComponentName(packageName, "$packageName.Launcher$name")
 
-private fun MainActivity.active_launcher_icon(): Int {
-	val explicit = launcher_aliases.indexOfFirst {
-		packageManager.getComponentEnabledSetting(launcher_component(it)) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-	}
-	return explicit.coerceAtLeast(0)
+private fun MainActivity.launcher_enabled(name: String): Boolean {
+	val state = packageManager.getComponentEnabledSetting(launcher_component(name))
+	return state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED ||
+		(state == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT && name == "Default")
 }
 
+
+
+private fun MainActivity.active_launcher_icon(): Int {
+	val saved = preferences(this).getString("launcher_alias", null)
+	val selected = saved?.let { launcher_aliases.indexOf(it) } ?: -1
+	if (selected >= 0 && launcher_enabled(launcher_aliases[selected])) return selected
+	return launcher_aliases.indexOfFirst { launcher_enabled(it) }.coerceAtLeast(0)
+}
+
+
+
 private fun MainActivity.apply_launcher_icon(name: String) {
+	require(name in launcher_aliases)
 	val ordered = listOf(name) + launcher_aliases.filterNot { it == name }
 	val changes = ordered.mapNotNull { alias ->
-		val component = launcher_component(alias)
-		val state = packageManager.getComponentEnabledSetting(component)
-		val enabled = state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED ||
-			(state == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT && alias == "Default")
-		if (enabled == (alias == name)) null else component to
+		if (launcher_enabled(alias) == (alias == name)) null else launcher_component(alias) to
 			if (alias == name) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
 	}
 	if (changes.isEmpty()) return
-	if (android.os.Build.VERSION.SDK_INT >= 33) {
+	val batch_applied = android.os.Build.VERSION.SDK_INT >= 33 && runCatching {
 		packageManager.setComponentEnabledSettings(changes.map { (component, state) ->
 			PackageManager.ComponentEnabledSetting(component, state, PackageManager.DONT_KILL_APP)
 		})
-	} else for ((component, state) in changes)
-		packageManager.setComponentEnabledSetting(component, state, PackageManager.DONT_KILL_APP)
+	}.isSuccess
+	if (!batch_applied) {
+		// Enable the replacement before disabling any existing launcher entry.
+		packageManager.setComponentEnabledSetting(launcher_component(name), PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP)
+		check(launcher_enabled(name))
+		for (alias in launcher_aliases.filterNot { it == name }) if (launcher_enabled(alias))
+			packageManager.setComponentEnabledSetting(launcher_component(alias), PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP)
+	}
+	check(launcher_enabled(name))
 }
+
+
 
 internal fun MainActivity.restore_launcher_icon() {
 	val prefs = preferences(this)
@@ -118,7 +135,7 @@ private fun MainActivity.launcher_icon_labels(): List<String> = listOf(
 
 internal fun MainActivity.app_icon_picker(): LinearLayout {
 	val labels = launcher_icon_labels()
-	val resources = listOf(R.drawable.launcher_original, R.drawable.theme_paw_button, R.drawable.launcher_terminal)
+	val resources = launcher_resources
 	val preview = ImageView(this).apply {
 		scaleType = ImageView.ScaleType.FIT_CENTER
 		setPadding(dp(4), dp(4), dp(4), dp(4))
@@ -149,7 +166,7 @@ private fun MainActivity.select_launcher_icon(name: String): Boolean {
 		apply_launcher_icon(name)
 		preferences(this).edit().putString("launcher_alias", name).apply()
 	}
-	Toast.makeText(this, if (result.isSuccess) tr(this,"Icon changed; launcher may take a moment", "Значок изменён; лаунчер может обновиться не сразу", "Icône modifiée ; actualisation du lanceur en attente") else tr(this,"Icon change failed","Не удалось сменить значок","Échec du changement d’icône"),Toast.LENGTH_LONG).show()
+	Toast.makeText(this, if (result.isSuccess) tr(this,"Icon changed; launcher may take a moment", "Значок изменён; лаунчер может обновиться не сразу", "Icône modifiée ; actualisation du lanceur en attente") else tr(this,"Icon change failed; try creating a shortcut","Не удалось сменить значок; попробуйте создать ярлык","Échec du changement ; essayez un raccourci"),Toast.LENGTH_LONG).show()
 	return result.isSuccess
 }
 
@@ -175,10 +192,11 @@ internal fun MainActivity.choose_app_icon(on_changed: () -> Unit = {}) {
 	val choices = launcher_icon_labels() + listOf(tr(this, "RSREU (shortcut, online)", "РГРТУ (ярлык, онлайн)", "RSREU (raccourci, en ligne)"),
 		tr(this,"Custom image (shortcut)","Своё изображение (ярлык)","Image personnalisée (raccourci)"),
 		tr(this,"Saved custom shortcut","Сохранённый свой ярлык","Raccourci personnalisé enregistré"),
-		tr(this,"Export/share custom PNG","Экспорт/поделиться PNG","Exporter/partager PNG"))
+		tr(this,"Export/share custom PNG","Экспорт/поделиться PNG","Exporter/partager PNG"),
+		tr(this,"Create shortcut with built-in icon","Создать ярлык со встроенным значком","Créer un raccourci avec une icône intégrée"))
 	val (dialog, panel) = makeup_dialog(tr(this,"App icon / shortcuts","Значок приложения / ярлыки","Icône / raccourcis"))
 	val selected = active_launcher_icon()
-	val resources = listOf(R.drawable.launcher_original, R.drawable.theme_paw_button, R.drawable.launcher_terminal)
+	val resources = launcher_resources
 	val saved_preview = custom_icon(this).takeIf { it.isFile }?.let { BitmapFactory.decodeFile(it.path) }
 	for ((choice, label) in choices.withIndex()) {
 		val active = choice == selected
@@ -217,6 +235,14 @@ internal fun MainActivity.choose_app_icon(on_changed: () -> Unit = {}) {
 			6 -> if (custom_icon(this).isFile) runCatching {
 				startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).setType("image/png").addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE,"shhdule-icon.png"), icon_export_request)
 			} else Toast.makeText(this,"Choose an image first",Toast.LENGTH_SHORT).show()
+			7 -> {
+				val (picker, options) = makeup_dialog(tr(this, "Shortcut icon", "Значок ярлыка", "Icône du raccourci"))
+				for ((index, name) in launcher_icon_labels().withIndex()) options.addView(command(name) {
+					picker.dismiss()
+					pin_icon("builtin-${launcher_aliases[index]}", Icon.createWithResource(this, launcher_resources[index]))
+				})
+				show_makeup_dialog(picker, options)
+			}
 			else -> Unit
 		}
 		}

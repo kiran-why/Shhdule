@@ -17,9 +17,7 @@ internal fun MainActivity.default_menu_names(): Map<String, String> = linkedMapO
 	"map" to campus_label(CampusPage.MAP),
 	"qa" to campus_label(CampusPage.QA),
 	"makeups" to tr(this, "Make-up classes", "Отработки", "Rattrapages"),
-	"ai" to tr(this, "Assistant", "Ассистент", "Assistant"),
 	"tasks" to tr(this, "Tasks", "Задачи", "Tâches"),
-	"games" to campus_label(CampusPage.GAMES),
 	"settings" to tr(this, "Settings", "Настройки", "Paramètres")
 )
 
@@ -27,12 +25,10 @@ internal fun MainActivity.default_menu_names(): Map<String, String> = linkedMapO
 
 internal fun MainActivity.menu_names(): Map<String, String> {
 	val store = preferences(this)
+	store.edit().remove("menu_name_ai").apply()
 	return default_menu_names().mapValues { (key, label) ->
 		val saved = store.getString("menu_name_$key", null)?.trim()
-		if (key == "ai" && saved.equals("Shh AI", ignoreCase = true)) {
-			store.edit().remove("menu_name_ai").apply()
-			label
-		} else saved?.takeIf { it.isNotEmpty() } ?: label
+		saved?.takeIf { it.isNotEmpty() } ?: label
 	}
 }
 

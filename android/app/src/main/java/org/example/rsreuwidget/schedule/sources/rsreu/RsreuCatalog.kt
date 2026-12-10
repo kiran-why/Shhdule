@@ -15,7 +15,7 @@ import org.example.rsreuwidget.schedule.moscow_time
 import org.example.rsreuwidget.schedule.today
 import org.json.JSONArray
 import org.json.JSONObject
-import org.jsoup.Jsoup
+import org.example.rsreuwidget.network.university_html
 import org.jsoup.nodes.Document
 
 internal enum class BrowseMode(val field: String) {
@@ -50,10 +50,8 @@ internal fun browse_url(target: BrowseTarget, date: LocalDate): String = browse_
 
 
 
-private fun browse_download(url: String): Document = Jsoup.connect(url)
-	.userAgent("shh-schedule/0.10 (schedule client)")
-	.header("Accept", "text/html,application/xhtml+xml")
-	.timeout(15000).maxBodySize(2 * 1024 * 1024).followRedirects(false).get()
+private fun browse_download(context: Context, url: String): Document = university_html(context, url,
+	15000, 2 * 1024 * 1024, follow_redirects = false, user_agent = "shh-schedule/0.10 (schedule client)")
 
 
 
@@ -82,8 +80,8 @@ internal fun parse_browse_catalog(document: Document, mode: BrowseMode): BrowseC
 
 
 
-internal fun load_browse_catalog(mode: BrowseMode, filters: Map<String, String>): BrowseCatalog =
-	parse_browse_catalog(browse_download(browse_url(mode, filters)), mode)
+internal fun load_browse_catalog(context: Context, mode: BrowseMode, filters: Map<String, String>): BrowseCatalog =
+	parse_browse_catalog(browse_download(context, browse_url(mode, filters)), mode)
 
 
 
@@ -128,7 +126,7 @@ internal fun read_browse_week(context: Context, target: BrowseTarget, date: Loca
 internal fun refresh_browse_week(context: Context, target: BrowseTarget, date: LocalDate): ParsedWeek {
 	val week = monday(date)
 	val url = browse_url(target, week)
-	val parsed = parse_browse_week(browse_download(url), target, week)
+	val parsed = parse_browse_week(browse_download(context, url), target, week)
 	val days = JSONArray()
 	for (day in parsed.days) {
 		val lessons = JSONArray()

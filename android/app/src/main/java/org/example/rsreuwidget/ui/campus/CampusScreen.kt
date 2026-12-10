@@ -52,14 +52,12 @@ internal fun MainActivity.campus_label(page: CampusPage): String = when (page) {
 	CampusPage.ATTESTATION -> tr(this, "Journal", "Журнал", "Journal")
 	CampusPage.QA -> "Q/A"
 	CampusPage.MAP -> tr(this, "Campus map", "Карта университета", "Plan du campus")
-	CampusPage.GAMES -> tr(this, "Time killers", "Таймкиллеры", "Passe-temps")
 }
 
 
 
 internal fun MainActivity.open_campus(page: CampusPage) {
 	if (!org.example.rsreuwidget.campus.campus_page_enabled(this, page)) return
-	ai_open = false
 	settings_open = false
 	makeups_open = false
 	tasks_open = false
@@ -78,7 +76,6 @@ internal fun MainActivity.render_campus(page: CampusPage) {
 		CampusPage.ATTESTATION -> render_journal()
 		CampusPage.QA -> render_qa()
 		CampusPage.MAP -> render_campus_directory()
-		CampusPage.GAMES -> render_games()
 	}
 }
 
@@ -105,7 +102,7 @@ internal fun MainActivity.campus_open(uri: Uri, action: String = Intent.ACTION_V
 
 
 
-internal fun MainActivity.campus_search(value: String, debounce: Boolean = false, on_input: (String) -> Unit = {}, on_change: (String) -> Unit) {
+internal fun MainActivity.campus_search(value: String, debounce: Boolean = false, on_input: (String) -> Unit = {}, actions: View? = null, on_change: (String) -> Unit) {
 	val input = settings_input(value).apply {
 		hint = tr(this@campus_search, "Search…", "Поиск…", "Rechercher…")
 		setHintTextColor(muted)
@@ -125,7 +122,13 @@ internal fun MainActivity.campus_search(value: String, debounce: Boolean = false
 			override fun afterTextChanged(value: Editable?) = Unit
 		})
 	}
-	content.addView(input, LinearLayout.LayoutParams(-1, dp(44)))
+	if (actions == null) content.addView(input, LinearLayout.LayoutParams(-1, dp(44)))
+	else {
+		val search_row = row()
+		search_row.addView(input, LinearLayout.LayoutParams(0, dp(44), 1f))
+		search_row.addView(actions, LinearLayout.LayoutParams(-2, -2))
+		content.addView(search_row)
+	}
 	section_gap(8)
 }
 

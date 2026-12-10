@@ -14,7 +14,13 @@ internal val extra_pets = listOf(
 	ExtraPet(12, "Moss", "frog", 32, delay = 120L),
 	ExtraPet(13, "Athena", "owl", 32),
 	ExtraPet(14, "Lilith", "demon_1", 128),
-	ExtraPet(17, "Revolutionary Tux", "comrade_tux", 100, delay = 140L)
+	ExtraPet(17, "Revolutionary Tux", "comrade_tux", 100, delay = 140L),
+	ExtraPet(18, "Alucard", "alucard", 128),
+	ExtraPet(19, "Goku SSJ", "goku_ssj", 128),
+	ExtraPet(20, "Jotaro", "jotaro", 128),
+	ExtraPet(21, "Naruto Kyubi", "naruto_kyubi", 128),
+	ExtraPet(22, "DIO", "dio", 128),
+	ExtraPet(23, "Goku GBA", "goku_gba", 128)
 )
 
 internal val cat_names = listOf("Mochi", "Void", "Ginger", "Pixel", "Socks", "Miso", "Ash")
@@ -29,8 +35,15 @@ internal fun ExtraPet.load(context: Context, action: String): Bitmap? = runCatch
 
 
 
+private var installed_pets: List<ExtraPet>? = null
+
+
+
 internal fun available_extra_pets(context: Context): List<ExtraPet> {
-	return extra_pets.filter { "idle.png" in context.assets.list("pets/${it.key}").orEmpty() } + custom_pets(context)
+	val built_in = synchronized(extra_pets) {
+		installed_pets ?: extra_pets.filter { "idle.png" in context.assets.list("pets/${it.key}").orEmpty() }.also { installed_pets = it }
+	}
+	return built_in + custom_pets(context)
 }
 
 

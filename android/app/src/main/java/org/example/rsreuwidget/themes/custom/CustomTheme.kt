@@ -9,7 +9,7 @@ import java.util.UUID
 
 internal val theme_fields = listOf("background", "surface", "text", "muted", "border", "accent", "selected", "on_selected",
 	"lecture", "practice", "lab")
-internal val custom_icon_keys = setOf("groups", "teachers", "rooms", "attestation", "library", "contacts", "map", "qa", "makeups", "tasks", "games", "settings", "ai", "refresh", "today", "source", "add")
+internal val custom_icon_keys = setOf("groups", "teachers", "rooms", "attestation", "library", "contacts", "map", "qa", "makeups", "tasks", "settings", "ai", "refresh", "today", "source", "add")
 private const val theme_key_prefix = "custom_theme_entry_"
 
 

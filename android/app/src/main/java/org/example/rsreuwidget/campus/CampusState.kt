@@ -9,7 +9,7 @@ import org.example.rsreuwidget.library.Material
 import org.example.rsreuwidget.library.MaterialSubject
 import org.example.rsreuwidget.library.read_materials
 
-internal enum class CampusPage { CONTACTS, LIBRARY, ATTESTATION, QA, MAP, GAMES }
+internal enum class CampusPage { CONTACTS, LIBRARY, ATTESTATION, QA, MAP }
 
 internal fun campus_page_enabled(context: Context, page: CampusPage): Boolean =
 	org.example.rsreuwidget.settings.preferences(context).getBoolean("menu_${page.name.lowercase(java.util.Locale.ROOT)}", page == CampusPage.QA)
@@ -34,6 +34,11 @@ internal class CatalogState<T>(var entries: List<T>) {
 internal class CampusState(context: Context) {
 	val contacts = CatalogState(read_contacts(context))
 	val library = CatalogState(read_materials(context))
+	var portal_materials: List<Material> = emptyList()
+	var portal_library_loading = false
+	var portal_library_attempted = false
+	var portal_library_signed_in = false
+	var portal_library_error: String? = null
 	val expanded_contact_categories = mutableSetOf(ContactCategory.PERSONAL)
 	val expanded_library_subjects = mutableSetOf<MaterialSubject>()
 	val expanded_library_calculations = mutableSetOf<MaterialSubject>()

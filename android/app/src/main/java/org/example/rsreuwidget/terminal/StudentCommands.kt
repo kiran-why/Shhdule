@@ -63,7 +63,8 @@ internal fun cow_text(message: String): String {
 internal fun source_ping(context: Context): String {
 	val url = URL(official_url(context))
 	val start = android.os.SystemClock.elapsedRealtime()
-	val connection = url.openConnection() as HttpURLConnection
+	val connection = if (org.example.rsreuwidget.settings.settings(context).university == "rsreu")
+		org.example.rsreuwidget.network.university_connection(context, url) else url.openConnection() as HttpURLConnection
 	return try {
 		connection.connectTimeout = 5000
 		connection.readTimeout = 5000

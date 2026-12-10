@@ -20,10 +20,10 @@ internal fun favorites(context: Context): List<BrowseOption> {
 	}.getOrDefault(emptyList())
 }
 
-internal fun MainActivity.open_browse_target(mode: BrowseMode, option: BrowseOption) {
+internal fun MainActivity.open_browse_target(mode: BrowseMode, option: BrowseOption, filters: Map<String, String> = emptyMap()) {
 	val state = browse_states.getValue(mode)
-	state.target = BrowseTarget(mode, option, emptyMap())
-	state.filters = emptyMap()
+	state.target = BrowseTarget(mode, option, filters)
+	state.filters = filters
 	state.catalog = null
 	finished_expanded = false
 	switch_browse(mode)

@@ -45,6 +45,7 @@ internal class ExtraSettings(private val activity: MainActivity, private val on_
 	private var finished = finished_policy(activity)
 	private var launch = launch_screen(activity)
 	private var size = prefs.getInt("text_scale", 100).coerceIn(85, 125)
+	private var widget_opacity = prefs.getInt("widget_opacity", 100).coerceIn(0, 100)
 	private val reminder_values = listOf(0, 15, 30, 45, 60)
 	private var reminder = prefs.getInt("reminder_minutes", 0).let { if (it in reminder_values) it else 0 }
 	private lateinit var translated_subjects: CheckBox
@@ -244,33 +245,49 @@ internal class ExtraSettings(private val activity: MainActivity, private val on_
 			}
 			parent.addView(button, LinearLayout.LayoutParams(-1, -2))
 		}
-		panel.addView(command(tr(this, "+ Add pet", "+ Загрузить своего питомца", "+ Importer un compagnon")) {
+		val normal = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+		val anime = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+		val anime_ids = other.filter { it in 18..23 }
+		if (anime_ids.isNotEmpty()) {
+			val selected_tab = if (chosen_cat in anime_ids) 1 else 0
+			normal.visibility = if (selected_tab == 0) View.VISIBLE else View.GONE
+			anime.visibility = if (selected_tab == 1) View.VISIBLE else View.GONE
+			panel.addView(choice_row(listOf(tr(this, "Pets", "Питомцы", "Compagnons"), tr(this, "Anime", "Аниме", "Anime")), selected_tab) {
+				normal.visibility = if (it == 0) View.VISIBLE else View.GONE
+				anime.visibility = if (it == 1) View.VISIBLE else View.GONE
+			}, LinearLayout.LayoutParams(-1, -2))
+		}
+		normal.addView(command(tr(this, "+ Add pet", "+ Загрузить своего питомца", "+ Importer un compagnon")) {
 			dialog.dismiss()
 			on_import()
 		}, LinearLayout.LayoutParams(-1, -2))
-		add_pet(panel, 0)
-		for (id in featured) add_pet(panel, id)
-		if (other.isNotEmpty()) {
+		add_pet(normal, 0)
+		for (id in featured) add_pet(normal, id)
+		val ordinary = other.filter { it !in 18..23 }
+		if (ordinary.isNotEmpty()) {
 			val label = tr(this, "Other pets", "Другие питомцы", "Autres compagnons")
 			val hidden = LinearLayout(this).apply {
 				orientation = LinearLayout.VERTICAL
 				visibility = View.GONE
 				setPadding(dp(12), 0, 0, 0)
 			}
-			val heading = command("$label (${other.size})  ${collapse_marker(activity, false)}") {}.apply {
+			val heading = command("$label (${ordinary.size})  ${collapse_marker(activity, false)}") {}.apply {
 				gravity = Gravity.START or Gravity.CENTER_VERTICAL
 				setPadding(dp(12), paddingTop, dp(12), paddingBottom)
 				setOnClickListener {
 					val expanded = hidden.visibility != View.VISIBLE
 					hidden.visibility = if (expanded) View.VISIBLE else View.GONE
-					text = action_label("$label (${other.size})  ${collapse_marker(activity, expanded)}")
+					text = action_label("$label (${ordinary.size})  ${collapse_marker(activity, expanded)}")
 					if (expanded) scroller.post { scroller.smoothScrollTo(0, top) }
 				}
 			}
-			panel.addView(heading, LinearLayout.LayoutParams(-1, -2))
-			for (id in other) add_pet(hidden, id)
-			panel.addView(hidden, LinearLayout.LayoutParams(-1, -2))
+			normal.addView(heading, LinearLayout.LayoutParams(-1, -2))
+			for (id in ordinary) add_pet(hidden, id)
+			normal.addView(hidden, LinearLayout.LayoutParams(-1, -2))
 		}
+		for (id in anime_ids) add_pet(anime, id)
+		panel.addView(normal, LinearLayout.LayoutParams(-1, -2))
+		panel.addView(anime, LinearLayout.LayoutParams(-1, -2))
 		dialog.setContentView(scroller)
 		dialog.setCanceledOnTouchOutside(true)
 		dialog.window?.apply {
@@ -389,6 +406,38 @@ internal class ExtraSettings(private val activity: MainActivity, private val on_
 		widget_class_stripe = toggle(tr(this, "Class stripe on the left", "Полоска слева от пары", "Barre à gauche du cours"), org.example.rsreuwidget.settings.widget_class_stripe_enabled(this))
 		section_gap(8)
 		content.addView(settings_label(tr(this, "Background", "Фон", "Fond")))
+		val opacity_title = tr(this, "Opacity", "Непрозрачность", "Opacité")
+		val opacity_label = settings_label("$opacity_title — $widget_opacity%")
+		content.addView(opacity_label)
+		val opacity_slider = android.widget.SeekBar(this).apply {
+			max = 100
+			progress = widget_opacity
+			progressTintList = ColorStateList.valueOf(palette.accent)
+			thumbTintList = ColorStateList.valueOf(palette.accent)
+			progressBackgroundTintList = ColorStateList.valueOf(palette.border)
+			contentDescription = opacity_title
+		}
+		val opacity_bar = row()
+		opacity_bar.addView(text("0%", 12f, muted))
+		cell(opacity_bar, opacity_slider)
+		opacity_bar.addView(text("100%", 12f, muted))
+		content.addView(opacity_bar)
+		var opacity_dragging = false
+		opacity_slider.setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+			override fun onStartTrackingTouch(view: android.widget.SeekBar) {
+				opacity_dragging = true
+				cancel_navigation_swipe()
+			}
+			override fun onProgressChanged(view: android.widget.SeekBar, value: Int, fromUser: Boolean) {
+				widget_opacity = value
+				opacity_label.text = "$opacity_title — $value%"
+				if (fromUser && !opacity_dragging) on_change()
+			}
+			override fun onStopTrackingTouch(view: android.widget.SeekBar) {
+				opacity_dragging = false
+				on_change()
+			}
+		})
 		widget_animation = toggle(tr(this, "Animate widget backgrounds (experimental)", "Анимация фона виджетов (экспериментально)", "Animer le fond des widgets (expérimental)"), org.example.rsreuwidget.settings.widget_animation_enabled(this))
 		section_gap(8)
 		content.addView(settings_label(tr(this, "Pets", "Питомцы", "Compagnons")))
@@ -427,7 +476,7 @@ internal class ExtraSettings(private val activity: MainActivity, private val on_
 		if (cats_changed) editor.putBoolean("cats_enabled", cats.isChecked)
 		editor.putBoolean("translate_subjects", translated_subjects.isChecked).putBoolean("sounds_enabled", sounds.isChecked)
 			.putBoolean("widget_cards_enabled", widget_cards.isChecked).putBoolean("widget_class_stripe_enabled", widget_class_stripe.isChecked)
-			.putBoolean("widget_animation_enabled", widget_animation.isChecked)
+			.putBoolean("widget_animation_enabled", widget_animation.isChecked).putInt("widget_opacity", widget_opacity)
 			.putBoolean("widget_pets_enabled", widget_pets.isChecked)
 			.putBoolean("background_enabled", background.isChecked).putInt("cat_choice", chosen_cat).putInt("text_scale", size)
 			.putInt("finished_policy", finished).putInt("launch_screen", launch).putInt("reminder_minutes", reminder)

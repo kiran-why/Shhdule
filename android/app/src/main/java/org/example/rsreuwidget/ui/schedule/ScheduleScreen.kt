@@ -82,14 +82,9 @@ private fun MainActivity.lesson_type_color(type: String): Int = palette.lesson_c
 
 internal fun MainActivity.render_schedule() {
 	settings_status = null
-	if (ai_open) {
-		header()
-		render_ai_chat()
-		return
-	}
 	if (settings(this).university != "rsreu") {
 		browse_mode = null
-		if (campus.page != org.example.rsreuwidget.campus.CampusPage.GAMES) campus.page = null
+		if (campus.page != org.example.rsreuwidget.campus.CampusPage.QA) campus.page = null
 	}
 	if (campus.page?.let { !org.example.rsreuwidget.campus.campus_page_enabled(this, it) } == true) campus.page = null
 	header()
@@ -156,14 +151,12 @@ internal fun MainActivity.render_schedule() {
 	date_info.addView(text(selected_date.toString(), 13f, palette.primary))
 	date_info.addView(text(data.lessons?.let { class_count(it.count { lesson -> lesson.title.isNotBlank() }, interface_language(this)) } ?: tr(this, "No data", "Нет данных", "Aucune donnée"), 12f, muted))
 	day_row.addView(date_info, LinearLayout.LayoutParams(0, -2, 1f))
-	val actions = row().apply { gravity = Gravity.END or Gravity.CENTER_VERTICAL }
 	val refresh_action = page_action_icon(PageAction.REFRESH, tr(this, "Refresh", "Обновить", "Actualiser")) {
 		if (mode == null) request_refresh(this, monday(selected_date))
 		else if (target == null) load_catalog(mode, true) else load_browse_week(true)
 	}
-	actions.addView(refresh_action, LinearLayout.LayoutParams(dp(44), dp(44)))
-	actions.addView(page_action_icon(PageAction.TODAY, tr(this, "Today", "Сегодня", "Aujourd’hui")) { change_date(today()) }, LinearLayout.LayoutParams(dp(44), dp(44)))
-	actions.addView(page_action_icon(PageAction.SOURCE, tr(this, "Source", "Источник", "Source")) {
+	val today_action = tr(this, "Today", "Сегодня", "Aujourd’hui") to { change_date(today()) }
+	val source_action = tr(this, "Source", "Источник", "Source") to {
 		try {
 			startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(when {
 				target != null -> browse_url(target, selected_date)
@@ -173,8 +166,8 @@ internal fun MainActivity.render_schedule() {
 		} catch (_: android.content.ActivityNotFoundException) {
 			android.widget.Toast.makeText(this, tr(this, "No browser available", "Браузер недоступен", "Aucun navigateur disponible"), android.widget.Toast.LENGTH_SHORT).show()
 		}
-	}, LinearLayout.LayoutParams(dp(44), dp(44)))
-	day_row.addView(actions, LinearLayout.LayoutParams(-2, -2))
+	}
+	day_row.addView(page_actions(listOf(refresh_action), listOf(today_action, source_action)), LinearLayout.LayoutParams(-2, -2))
 	content.addView(day_row)
 	val lessons = data.lessons
 	val browse_key = target?.let { browse_url(it, selected_date) }
